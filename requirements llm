@@ -1,1 +1,5729 @@
+# LLM Semantic Search Project
+
+## Introduction
+
+The project focuses on developing an intelligent
+Retrieval-Augmented Generation system using Large
+Language Models and semantic vector search.
+
+Unlike traditional keyword-based search systems,
+this application understands the semantic meaning
+of user queries and retrieves relevant information
+from uploaded documents.
+
+## Problem Statement
+
+Traditional search systems primarily depend on
+keyword matching and may fail to retrieve relevant
+information when users express queries differently
+from the wording in the original documents.
+
+The proposed system uses semantic embeddings
+and vector similarity to improve information retrieval.
+
+## Proposed Solution
+
+The system integrates:
+
+1. Document ingestion
+2. Text preprocessing
+3. Text chunking
+4. Embedding generation
+5. Vector storage
+6. Semantic retrieval
+7. LLM-based response generation
+
+## Technologies
+
+| Component | Technology |
+|---|---|
+| Programming | Python |
+| Interface | Streamlit |
+| Embeddings | Sentence Transformers |
+| Vector Search | FAISS |
+| LLM | Ollama |
+| NLP | Transformer Models |
+| Document Processing | PyPDF, python-docx |
+
+## Main Modules
+
+### Document Ingestion
+
+Extracts text from supported document formats.
+
+### Embedding Generation
+
+Transforms text into numerical vector representations.
+
+### Vector Store
+
+Stores embeddings and enables similarity-based retrieval.
+
+### RAG Pipeline
+
+Combines retrieved context with the user's question
+and sends it to the language model.
+
+### Application
+
+Provides an interactive interface for document
+uploading and question answering.
+
+## Advantages
+
+- Context-aware information retrieval
+- Reduced dependence on exact keyword matching
+- Document-based question answering
+- Modular and reusable architecture
+- Persistent vector storage
+
+## Limitations
+
+- Answer quality depends on document quality.
+- Scanned PDFs require OCR.
+- Large documents require careful chunking.
+- LLM responses may still contain errors.
+- Local LLM inference requires sufficient hardware.
+
+## Conclusion
+
+The project demonstrates the integration of
+Large Language Models, semantic embeddings,
+vector databases, and retrieval-based generation
+to build an intelligent information retrieval system.
+
+On Wed, 2 Dec, 2026, 9:42 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# LLM Semantic Search Project
+
+## Introduction
+
+The project focuses on developing an intelligent
+Retrieval-Augmented Generation system using Large
+Language Models and semantic vector search.
+
+Unlike traditional keyword-based search systems,
+this application understands the semantic meaning
+of user queries and retrieves relevant information
+from uploaded documents.
+
+## Problem Statement
+
+Traditional search systems primarily depend on
+keyword matching and may fail to retrieve relevant
+information when users express queries differently
+from the wording in the original documents.
+
+The proposed system uses semantic embeddings
+and vector similarity to improve information retrieval.
+
+## Proposed Solution
+
+The system integrates:
+
+1. Document ingestion
+2. Text preprocessing
+3. Text chunking
+4. Embedding generation
+5. Vector storage
+6. Semantic retrieval
+7. LLM-based response generation
+
+## Technologies
+
+| Component | Technology |
+|---|---|
+| Programming | Python |
+| Interface | Streamlit |
+| Embeddings | Sentence Transformers |
+| Vector Search | FAISS |
+| LLM | Ollama |
+| NLP | Transformer Models |
+| Document Processing | PyPDF, python-docx |
+
+## Main Modules
+
+### Document Ingestion
+
+Extracts text from supported document formats.
+
+### Embedding Generation
+
+Transforms text into numerical vector representations.
+
+### Vector Store
+
+Stores embeddings and enables similarity-based retrieval.
+
+### RAG Pipeline
+
+Combines retrieved context with the user's question
+and sends it to the language model.
+
+### Application
+
+Provides an interactive interface for document
+uploading and question answering.
+
+## Advantages
+
+- Context-aware information retrieval
+- Reduced dependence on exact keyword matching
+- Document-based question answering
+- Modular and reusable architecture
+- Persistent vector storage
+
+## Limitations
+
+- Answer quality depends on document quality.
+- Scanned PDFs require OCR.
+- Large documents require careful chunking.
+- LLM responses may still contain errors.
+- Local LLM inference requires sufficient hardware.
+
+## Conclusion
+
+The project demonstrates the integration of
+Large Language Models, semantic embeddings,
+vector databases, and retrieval-based generation
+to build an intelligent information retrieval system.
+
+On Wed, 2 Dec, 2026, 9:41 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+RAG Pipeline
+
+Retrieval-Augmented Generation using:
+
+- Sentence Transformers
+- FAISS
+- Ollama LLM
+
+Workflow:
+
+User Question
+     |
+     v
+Query Embedding
+     |
+     v
+Semantic Retrieval
+     |
+     v
+Context Construction
+     |
+     v
+LLM Prompt
+     |
+     v
+Generated Response
+"""
+
+import os
+import requests
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class RAGPipeline:
+
+    def __init__(
+        self,
+        vector_store,
+        model_name="llama3.2",
+        top_k=4
+    ):
+
+        self.vector_store = vector_store
+        self.model_name = model_name
+        self.top_k = top_k
+
+        self.ollama_url = os.getenv(
+            "OLLAMA_URL",
+            "http://localhost:11434"
+        )
+
+    def retrieve_context(self, question):
+
+        results = self.vector_store.search(
+            question,
+            top_k=self.top_k
+        )
+
+        return results
+
+    def build_prompt(self, question, retrieved_documents):
+
+        if not retrieved_documents:
+            return None
+
+        context_parts = []
+
+        for document in retrieved_documents:
+
+            context_parts.append(
+                f"Source: {document['metadata']['source']}\n"
+                f"Content: {document['content']}"
+            )
+
+        context = "\n\n".join(context_parts)
+
+        prompt = f"""
+You are a document-based AI assistant.
+
+Answer the user's question using ONLY the
+information provided in the retrieved context.
+
+Instructions:
+
+1. Give accurate and clear answers.
+2. Do not invent facts.
+3. Do not assume information absent from context.
+4. If the answer is not available, explicitly say so.
+5. Keep the answer relevant to the question.
+6. Distinguish facts from uncertainty.
+
+RETRIEVED CONTEXT:
+
+{context}
+
+USER QUESTION:
+
+{question}
+
+ANSWER:
+"""
+
+        return prompt
+
+    def generate_response(self, prompt):
+
+        response = requests.post(
+            f"{self.ollama_url}/api/generate",
+            json={
+                "model": self.model_name,
+                "prompt": prompt,
+                "stream": False
+            },
+            timeout=180
+        )
+
+        response.raise_for_status()
+
+        result = response.json()
+
+        return result.get(
+            "response",
+            "No response generated."
+        )
+
+    def answer(self, question):
+
+        if not question.strip():
+            raise ValueError("Question cannot be empty.")
+
+        retrieved_documents = self.retrieve_context(
+            question
+        )
+
+        if not retrieved_documents:
+            return {
+                "answer": (
+                    "I could not find relevant information "
+                    "in the indexed documents."
+                ),
+                "sources": []
+            }
+
+        prompt = self.build_prompt(
+            question,
+            retrieved_documents
+        )
+
+        answer = self.generate_response(prompt)
+
+        sources = []
+
+        for document in retrieved_documents:
+
+            sources.append({
+                "source": document["metadata"]["source"],
+                "content": document["content"],
+                "score": document["score"]
+            })
+
+        return {
+            "answer": answer,
+            "sources": sources
+        }
+
+On Wed, 2 Dec, 2026, 9:39 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+RAG Pipeline
+
+Retrieval-Augmented Generation using:
+
+- Sentence Transformers
+- FAISS
+- Ollama LLM
+
+Workflow:
+
+User Question
+     |
+     v
+Query Embedding
+     |
+     v
+Semantic Retrieval
+     |
+     v
+Context Construction
+     |
+     v
+LLM Prompt
+     |
+     v
+Generated Response
+"""
+
+import os
+import requests
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class RAGPipeline:
+
+    def __init__(
+        self,
+        vector_store,
+        model_name="llama3.2",
+        top_k=4
+    ):
+
+        self.vector_store = vector_store
+        self.model_name = model_name
+        self.top_k = top_k
+
+        self.ollama_url = os.getenv(
+            "OLLAMA_URL",
+            "http://localhost:11434"
+        )
+
+    def retrieve_context(self, question):
+
+        results = self.vector_store.search(
+            question,
+            top_k=self.top_k
+        )
+
+        return results
+
+    def build_prompt(self, question, retrieved_documents):
+
+        if not retrieved_documents:
+            return None
+
+        context_parts = []
+
+        for document in retrieved_documents:
+
+            context_parts.append(
+                f"Source: {document['metadata']['source']}\n"
+                f"Content: {document['content']}"
+            )
+
+        context = "\n\n".join(context_parts)
+
+        prompt = f"""
+You are a document-based AI assistant.
+
+Answer the user's question using ONLY the
+information provided in the retrieved context.
+
+Instructions:
+
+1. Give accurate and clear answers.
+2. Do not invent facts.
+3. Do not assume information absent from context.
+4. If the answer is not available, explicitly say so.
+5. Keep the answer relevant to the question.
+6. Distinguish facts from uncertainty.
+
+RETRIEVED CONTEXT:
+
+{context}
+
+USER QUESTION:
+
+{question}
+
+ANSWER:
+"""
+
+        return prompt
+
+    def generate_response(self, prompt):
+
+        response = requests.post(
+            f"{self.ollama_url}/api/generate",
+            json={
+                "model": self.model_name,
+                "prompt": prompt,
+                "stream": False
+            },
+            timeout=180
+        )
+
+        response.raise_for_status()
+
+        result = response.json()
+
+        return result.get(
+            "response",
+            "No response generated."
+        )
+
+    def answer(self, question):
+
+        if not question.strip():
+            raise ValueError("Question cannot be empty.")
+
+        retrieved_documents = self.retrieve_context(
+            question
+        )
+
+        if not retrieved_documents:
+            return {
+                "answer": (
+                    "I could not find relevant information "
+                    "in the indexed documents."
+                ),
+                "sources": []
+            }
+
+        prompt = self.build_prompt(
+            question,
+            retrieved_documents
+        )
+
+        answer = self.generate_response(prompt)
+
+        sources = []
+
+        for document in retrieved_documents:
+
+            sources.append({
+                "source": document["metadata"]["source"],
+                "content": document["content"],
+                "score": document["score"]
+            })
+
+        return {
+            "answer": answer,
+            "sources": sources
+        }
+
+On Wed, 2 Dec, 2026, 9:38 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+zip -r rag-llm-semantic-search.zip . \
+  -x "venv/*" ".venv/*" "__pycache__/*" \
+  ".git/*" "*.pyc" ".env"
+
+Compress-Archive `
+  -Path README_llm.md,app_llm.py,ingest_llm.py,embeddings_llm.py,vector_store_llm.py,rag_pipeline_llm.py,requirements_llm.txt `
+  -DestinationPath rag-llm-semantic-search.zip
+
+On Wed, 2 Dec, 2026, 9:37 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# Project Onboarding Guide
+
+## Project Name
+LLM-Based Retrieval-Augmented Generation and Semantic Search
+
+## Step 1: Prerequisites
+
+Install:
+
+- Python 3.10 or later
+- pip
+- Git
+- Ollama
+- Visual Studio Code (recommended)
+
+## Step 2: Create Virtual Environment
+
+Windows:
+
+python -m venv venv
+
+venv\Scripts\activate
+
+Linux/macOS:
+
+python3 -m venv venv
+
+source venv/bin/activate
+
+## Step 3: Install Dependencies
+
+pip install -r requirements_llm.txt
+
+## Step 4: Download the LLM
+
+Install Ollama from:
+
+https://ollama.com/
+
+Download a model:
+
+ollama pull llama3.2
+
+Start Ollama:
+
+ollama serve
+
+## Step 5: Run the Application
+
+streamlit run app_llm.py
+
+## Step 6: Upload Documents
+
+Supported formats:
+
+- PDF
+- DOCX
+- TXT
+- Markdown
+
+Upload the documents through the Streamlit interface.
+
+## Step 7: Generate Embeddings
+
+Click Process and Index Documents.
+
+The application will:
+
+1. Extract text.
+2. Split the text into chunks.
+3. Generate embeddings.
+4. Store vectors in FAISS.
+
+## Step 8: Ask Questions
+
+Enter a question related to the uploaded documents.
+
+The system will:
+
+1. Convert the question into an embedding.
+2. Search for similar document chunks.
+3. Retrieve relevant context.
+4. Send context and question to the LLM.
+5. Generate an answer.
+
+## Step 9: Troubleshooting
+
+### Ollama connection error
+
+Check whether Ollama is running:
+
+ollama list
+
+### Missing dependency
+
+Run:
+
+pip install -r requirements_llm.txt
+
+### No search results
+
+Upload and index documents before asking questions.
+
+### Empty PDF extraction
+
+The PDF may contain scanned images. OCR preprocessing
+is required for image-only PDFs.
+
+## Expected Result
+
+A working document-based intelligent question-answering
+system using semantic vector search and LLM generation.
+
+On Wed, 2 Dec, 2026, 9:36 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+Document Ingestion Module
+
+Supported formats:
+- PDF
+- DOCX
+- TXT
+- Markdown
+
+Responsibilities:
+1. Extract document text.
+2. Clean extracted content.
+3. Divide text into chunks.
+4. Attach source metadata.
+5. Prepare documents for embedding.
+"""
+
+import io
+import re
+
+from pypdf import PdfReader
+from docx import Document
+
+
+class DocumentIngestion:
+
+    def __init__(
+        self,
+        chunk_size=800,
+        chunk_overlap=150
+    ):
+
+        if chunk_size <= 0:
+            raise ValueError("Chunk size must be positive.")
+
+        if not 0 <= chunk_overlap < chunk_size:
+            raise ValueError(
+                "Overlap must be non-negative and smaller than chunk size."
+            )
+
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+
+    def clean_text(self, text):
+
+        text = text.replace("\x00", " ")
+
+        text = re.sub(
+            r"[ \t]+",
+            " ",
+            text
+        )
+
+        text = re.sub(
+            r"\n{3,}",
+            "\n\n",
+            text
+        )
+
+        return text.strip()
+
+    def extract_pdf(self, file_bytes):
+
+        reader = PdfReader(io.BytesIO(file_bytes))
+
+        pages = []
+
+        for page_number, page in enumerate(reader.pages, start=1):
+
+            text = page.extract_text() or ""
+
+            if text.strip():
+                pages.append(
+                    f"\n[Page {page_number}]\n{text}"
+                )
+
+        return "\n".join(pages)
+
+    def extract_docx(self, file_bytes):
+
+        document = Document(
+            io.BytesIO(file_bytes)
+        )
+
+        paragraphs = [
+            paragraph.text
+            for paragraph in document.paragraphs
+            if paragraph.text.strip()
+        ]
+
+        return "\n".join(paragraphs)
+
+    def extract_text(self, file_bytes, filename):
+
+        extension = filename.lower().split(".")[-1]
+
+        if extension == "pdf":
+            text = self.extract_pdf(file_bytes)
+
+        elif extension == "docx":
+            text = self.extract_docx(file_bytes)
+
+        elif extension in ["txt", "md"]:
+            text = file_bytes.decode(
+                "utf-8-sig",
+                errors="replace"
+            )
+
+        else:
+            raise ValueError(
+                f"Unsupported document format: {extension}"
+            )
+
+        return self.clean_text(text)
+
+    def split_text(self, text):
+
+        text = self.clean_text(text)
+
+        chunks = []
+
+        start = 0
+
+        while start < len(text):
+
+            end = min(
+                start + self.chunk_size,
+                len(text)
+            )
+
+            if end < len(text):
+
+                boundary = text.rfind(
+                    " ",
+                    start,
+                    end
+                )
+
+                if boundary > start:
+                    end = boundary
+
+            chunk = text[start:end].strip()
+
+            if chunk:
+                chunks.append(chunk)
+
+            if end >= len(text):
+                break
+
+            start = end - self.chunk_overlap
+
+        return chunks
+
+    def process_file(self, uploaded_file):
+
+        filename = uploaded_file.name
+
+        file_bytes = uploaded_file.getvalue()
+
+        text = self.extract_text(
+            file_bytes,
+            filename
+        )
+
+        if not text:
+            return []
+
+        chunks = self.split_text(text)
+
+        documents = []
+
+        for index, chunk in enumerate(chunks):
+
+            documents.append({
+                "content": chunk,
+                "metadata": {
+                    "source": filename,
+                    "chunk_id": index
+                }
+            })
+
+        return documents
+
+
+def process_documents(uploaded_files):
+
+    ingestion = DocumentIngestion()
+
+    all_documents = []
+
+    for uploaded_file in uploaded_files:
+
+        try:
+
+            documents = ingestion.process_file(
+                uploaded_file
+            )
+
+            all_documents.extend(documents)
+
+        except Exception as error:
+
+            print(
+                f"Error processing {uploaded_file.name}: {error}"
+            )
+
+    return all_documents
+
+
+if __name__ == "__main__":
+
+    print("Document ingestion module loaded successfully.")
+
+On Wed, 2 Dec, 2026, 9:35 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# ===================================
+# RAG LLM PROJECT
+# ===================================
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# IDE settings
+.vscode/
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
+logs/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Model cache
+.cache/
+models/
+*.safetensors
+*.bin
+
+# Vector database
+vector_db/
+*.faiss
+*.index
+
+# Uploaded documents
+uploads/
+data/raw/
+
+# Temporary files
+*.tmp
+*.bak
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build files
+dist/
+build/
+*.egg-info/
+
+# Secrets
+secrets.json
+credentials.json
+
+On Wed, 2 Dec, 2026, 9:34 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# Engineering Practices
+
+## Project
+RAG-Based LLM Semantic Search System
+
+### 1. Code Organization
+
+- Maintain modular Python files.
+- Separate ingestion, embeddings, retrieval and generation.
+- Use reusable classes and functions.
+- Follow Python naming conventions.
+
+### 2. Data Processing
+
+- Validate uploaded documents.
+- Handle unsupported formats.
+- Remove unnecessary whitespace.
+- Split documents into manageable chunks.
+- Preserve document source metadata.
+
+### 3. Embedding Practices
+
+- Use consistent embedding models.
+- Normalize embeddings for cosine similarity.
+- Maintain matching dimensions between queries and documents.
+- Avoid unnecessary embedding regeneration.
+
+### 4. Vector Database
+
+- Use FAISS for efficient similarity search.
+- Store metadata alongside document vectors.
+- Persist vector indexes.
+- Validate index and metadata consistency.
+
+### 5. LLM Integration
+
+- Use context retrieved from the knowledge base.
+- Provide clear instructions to the language model.
+- Avoid unsupported answers.
+- Include source references.
+- Handle model connection failures.
+
+### 6. Security
+
+- Validate uploaded files.
+- Avoid executing uploaded content.
+- Keep API credentials in environment variables.
+- Limit upload sizes.
+- Never commit secrets.
+
+### 7. Testing
+
+- Test document extraction.
+- Test embedding generation.
+- Test vector retrieval.
+- Test LLM responses.
+- Validate error handling.
+
+### 8. Performance Optimization
+
+- Cache embedding models.
+- Batch document embeddings.
+- Use appropriate chunk sizes.
+- Limit retrieval results.
+- Avoid repeated model initialization.
+
+### 9. Deployment
+
+- Maintain dependency versions.
+- Use Git version control.
+- Automate testing through CI/CD.
+- Document installation and execution.
+
+### 10. Future Improvements
+
+- Hybrid search.
+- Reranking models.
+- Conversational memory.
+- Metadata filtering.
+- Cloud vector databases.
+- Multi-user document management.
+
+On Wed, 2 Dec, 2026, 9:32 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+Embedding Generation Module
+
+Purpose:
+Convert text into numerical vector representations
+using Sentence Transformer models.
+
+Model:
+all-MiniLM-L6-v2
+
+Applications:
+- Semantic similarity
+- Document retrieval
+- Question embedding
+"""
+
+import numpy as np
+
+from sentence_transformers import SentenceTransformer
+
+
+class EmbeddingGenerator:
+
+    def __init__(
+        self,
+        model_name="sentence-transformers/all-MiniLM-L6-v2"
+    ):
+
+        self.model_name = model_name
+
+        self.model = SentenceTransformer(
+            model_name
+        )
+
+    def generate_embedding(self, text):
+
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Input text cannot be empty.")
+
+        embedding = self.model.encode(
+            text,
+            convert_to_numpy=True,
+            normalize_embeddings=True
+        )
+
+        return embedding.astype("float32")
+
+    def generate_embeddings(self, texts):
+
+        if not texts:
+            return np.empty((0, 384), dtype="float32")
+
+        embeddings = self.model.encode(
+            texts,
+            convert_to_numpy=True,
+            normalize_embeddings=True,
+            show_progress_bar=True
+        )
+
+        return embeddings.astype("float32")
+
+    def calculate_similarity(self, text1, text2):
+
+        vector1 = self.generate_embedding(text1)
+        vector2 = self.generate_embedding(text2)
+
+        similarity = np.dot(vector1, vector2)
+
+        return float(similarity)
+
+
+if __name__ == "__main__":
+
+    generator = EmbeddingGenerator()
+
+    text1 = "Artificial intelligence and machine learning"
+    text2 = "Deep learning and intelligent systems"
+
+    similarity = generator.calculate_similarity(
+        text1,
+        text2
+    )
+
+    print("Semantic Similarity:", similarity)
+
+On Wed, 2 Dec, 2026, 9:31 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+name: RAG LLM CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+  pull_request:
+    branches:
+      - main
+      - master
+
+jobs:
+
+  build-and-test:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements_llm.txt
+
+      - name: Compile Python Files
+        run: |
+          python -m compileall -q .
+
+      - name: Run Tests
+        run: |
+          pytest -q
+
+      - name: Validate Application Imports
+        run: |
+          python -c "import ingest_llm"
+          python -c "import embeddings_llm"
+          python -c "import vector_store_llm"
+          python -c "import rag_pipeline_llm"
+
+      - name: Build Status
+        run: echo "RAG project CI completed successfully."
+
+On Wed, 2 Dec, 2026, 9:30 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+RAG-Based LLM Semantic Search System
+BS-VF-2026
+
+Main Streamlit Application
+
+Features:
+- Document uploading
+- Document ingestion
+- Semantic vector search
+- Context retrieval
+- LLM-based question answering
+- Source document references
+"""
+
+import streamlit as st
+
+from ingest_llm import process_documents
+from vector_store_llm import VectorStore
+from rag_pipeline_llm import RAGPipeline
+
+
+st.set_page_config(
+    page_title="LLM Semantic Search",
+    page_icon="🤖",
+    layout="wide"
+)
+
+st.title("🤖 RAG-Based Semantic Search")
+st.caption(
+    "Retrieval-Augmented Generation using LLMs and Vector Search"
+)
+
+st.sidebar.header("System Configuration")
+
+model_name = st.sidebar.text_input(
+    "Ollama Model",
+    value="llama3.2"
+)
+
+top_k = st.sidebar.slider(
+    "Number of Retrieved Chunks",
+    min_value=1,
+    max_value=10,
+    value=4
+)
+
+st.sidebar.info(
+    "Upload documents, index their content, "
+    "and ask questions using semantic search."
+)
+
+# Initialize session state
+
+if "vector_store" not in st.session_state:
+    st.session_state.vector_store = VectorStore()
+
+if "document_count" not in st.session_state:
+    st.session_state.document_count = 0
+
+if "rag_pipeline" not in st.session_state:
+    st.session_state.rag_pipeline = None
+
+
+# =====================================
+# DOCUMENT UPLOAD
+# =====================================
+
+st.header("1. Upload Documents")
+
+uploaded_files = st.file_uploader(
+    "Upload PDF, DOCX, TXT or Markdown files",
+    type=["pdf", "docx", "txt", "md"],
+    accept_multiple_files=True
+)
+
+if st.button("Process and Index Documents"):
+
+    if not uploaded_files:
+        st.warning("Please upload documents first.")
+
+    else:
+        with st.spinner("Processing documents..."):
+
+            documents = process_documents(uploaded_files)
+
+            if documents:
+
+                vector_store = st.session_state.vector_store
+
+                vector_store.add_documents(documents)
+
+                vector_store.save()
+
+                st.session_state.document_count += len(documents)
+
+                st.session_state.rag_pipeline = RAGPipeline(
+                    vector_store=vector_store,
+                    model_name=model_name,
+                    top_k=top_k
+                )
+
+                st.success(
+                    f"Successfully indexed {len(documents)} document chunks."
+                )
+
+            else:
+                st.error("No readable content was found.")
+
+
+# =====================================
+# SYSTEM INFORMATION
+# =====================================
+
+st.header("2. Knowledge Base")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.metric(
+        "Indexed Chunks",
+        st.session_state.vector_store.count
+    )
+
+with col2:
+    st.metric(
+        "Uploaded Documents",
+        st.session_state.document_count
+    )
+
+
+# =====================================
+# QUESTION ANSWERING
+# =====================================
+
+st.header("3. Ask Questions")
+
+question = st.text_area(
+    "Enter your question",
+    placeholder="Ask something about your uploaded documents..."
+)
+
+if st.button("Generate Answer"):
+
+    if not question.strip():
+        st.warning("Please enter a question.")
+
+    elif st.session_state.vector_store.count == 0:
+        st.warning("Please index documents first.")
+
+    else:
+
+        with st.spinner("Searching and generating answer..."):
+
+            pipeline = RAGPipeline(
+                vector_store=st.session_state.vector_store,
+                model_name=model_name,
+                top_k=top_k
+            )
+
+            try:
+                result = pipeline.answer(question)
+
+                st.subheader("Generated Answer")
+
+                st.write(result["answer"])
+
+                st.subheader("Retrieved Sources")
+
+                for source in result["sources"]:
+
+                    with st.expander(
+                        source["source"]
+                    ):
+
+                        st.write(source["content"])
+
+                        st.caption(
+                            f"Similarity score: "
+                            f"{source['score']:.4f}"
+                        )
+
+            except Exception as error:
+
+                st.error(
+                    f"Unable to generate answer: {error}"
+                )
+
+
+# =====================================
+# FOOTER
+# =====================================
+
+st.divider()
+
+st.caption(
+    "RAG System | LLM | Semantic Search | FAISS | "
+    "Sentence Transformers"
+)
+
+On Wed, 2 Dec, 2026, 9:29 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# Retrieval-Augmented Generation (RAG)
+## LLM-Based Semantic Search System
+
+### Project Overview
+
+This project implements a Retrieval-Augmented Generation (RAG)
+system that combines Large Language Models (LLMs), semantic
+search, text embeddings, and vector databases to generate
+context-aware answers from uploaded documents.
+
+### Project Objectives
+
+1. Develop an intelligent document ingestion system.
+2. Extract and preprocess text from documents.
+3. Generate semantic embeddings using transformer models.
+4. Store embeddings in a vector database.
+5. Retrieve relevant document sections using similarity search.
+6. Integrate an LLM for context-aware response generation.
+7. Build an interactive application for question answering.
+
+### System Architecture
+
+Document Upload
+       |
+       v
+Document Ingestion
+       |
+       v
+Text Extraction
+       |
+       v
+Text Chunking
+       |
+       v
+Embedding Generation
+       |
+       v
+Vector Database (FAISS)
+       |
+       v
+Semantic Retrieval
+       |
+       v
+LLM Context Processing
+       |
+       v
+Generated Answer
+
+### Technologies Used
+
+- Python
+- Large Language Models (LLMs)
+- Natural Language Processing
+- Sentence Transformers
+- Semantic Vector Search
+- FAISS
+- Streamlit
+- Hugging Face
+- LangChain-compatible architecture
+
+### Project Modules
+
+1. app.py
+2. embeddings.py
+3. ingest.py
+4. rag_pipeline.py
+5. vector_store.py
+6. requirements.txt
+7. CI/CD workflow
+
+### Installation
+
+Clone the repository:
+
+git clone <YOUR_REPOSITORY_URL>
+
+Navigate into the project:
+
+cd llm-semantic-search
+
+Install dependencies:
+
+pip install -r requirements.txt
+
+Run the application:
+
+streamlit run app.py
+
+### Core Features
+
+- Document-based question answering
+- Semantic similarity search
+- Context-aware LLM responses
+- Vector-based document retrieval
+- Document preprocessing
+- Reusable embedding pipeline
+- Interactive user interface
+
+### Expected Outcome
+
+An intelligent RAG-based application capable of
+understanding uploaded documents, retrieving relevant
+information, and generating answers using an LLM.
+
+### Important Note
+
+The system's response quality depends on document quality,
+embedding performance, retrieval configuration, and the
+selected language model.
+
+On Wed, 2 Dec, 2026, 9:26 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// sipcode.js
+// Systematic Investment Plan Analytics
+// BS-VF-2026
+
+import prisma from "./db.js";
+
+const sipService = {
+
+  // Create SIP record
+  async createSIP(userId, data) {
+
+    const {
+      schemeCode,
+      amount,
+      transactionDate
+    } = data;
+
+    if (
+      !schemeCode ||
+      !Number.isFinite(Number(amount)) ||
+      Number(amount) <= 0 ||
+      !transactionDate ||
+      Number.isNaN(Date.parse(transactionDate))
+    ) {
+      throw new Error("Invalid SIP details.");
+    }
+
+    const scheme = await prisma.scheme.findUnique({
+      where: { schemeCode }
+    });
+
+    if (!scheme) {
+      throw new Error("Scheme not found.");
+    }
+
+    return prisma.sIPRecord.create({
+      data: {
+        userId: Number(userId),
+        schemeCode,
+        amount: Number(amount),
+        transactionDate: new Date(transactionDate)
+      }
+    });
+  },
+
+  // Get SIP records for a user
+  async getUserSIPs(userId) {
+
+    return prisma.sIPRecord.findMany({
+      where: {
+        userId: Number(userId)
+      },
+      orderBy: {
+        transactionDate: "desc"
+      }
+    });
+  },
+
+  // Calculate SIP investment summary
+  async getSIPSummary(userId) {
+
+    const records = await prisma.sIPRecord.findMany({
+      where: {
+        userId: Number(userId)
+      }
+    });
+
+    const totalInvested = records.reduce(
+      (sum, record) => sum + record.amount,
+      0
+    );
+
+    const averageInstallment =
+      records.length > 0
+        ? totalInvested / records.length
+        : 0;
+
+    return {
+      totalTransactions: records.length,
+      totalInvested,
+      averageInstallment
+    };
+  },
+
+  // Calculate SIP continuity
+  async getSIPContinuity(userId) {
+
+    const records = await prisma.sIPRecord.findMany({
+      where: {
+        userId: Number(userId)
+      },
+      orderBy: {
+        transactionDate: "asc"
+      }
+    });
+
+    if (records.length < 2) {
+      return {
+        totalTransactions: records.length,
+        averageGapDays: null,
+        continuity: "Insufficient Data",
+        atRisk: false
+      };
+    }
+
+    const gaps = [];
+
+    for (let i = 1; i < records.length; i++) {
+
+      const difference =
+        records[i].transactionDate -
+        records[i - 1].transactionDate;
+
+      const days = difference /
+        (1000 * 60 * 60 * 24);
+
+      gaps.push(days);
+    }
+
+    const averageGap =
+      gaps.reduce((sum, value) => sum + value, 0)
+      / gaps.length;
+
+    return {
+      totalTransactions: records.length,
+      averageGapDays: Number(averageGap.toFixed(2)),
+      continuity:
+        averageGap <= 35 ? "Consistent" : "Irregular",
+      atRisk: averageGap > 35
+    };
+  },
+
+  // Group investments by scheme
+  async getSchemeWiseInvestment(userId) {
+
+    const records = await prisma.sIPRecord.findMany({
+      where: {
+        userId: Number(userId)
+      }
+    });
+
+    const summary = {};
+
+    for (const record of records) {
+
+      if (!summary[record.schemeCode]) {
+        summary[record.schemeCode] = {
+          schemeCode: record.schemeCode,
+          transactionCount: 0,
+          totalInvestment: 0
+        };
+      }
+
+      summary[record.schemeCode].transactionCount++;
+
+      summary[record.schemeCode].totalInvestment +=
+        record.amount;
+    }
+
+    return Object.values(summary);
+  }
+
+};
+
+export default sipService;
+
+On Wed, 2 Dec, 2026, 9:25 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// server.js
+// Main Express API Server
+// BS-VF-2026
+
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+
+import {
+  API_ENDPOINTS,
+  successResponse,
+  asyncHandler
+} from "./api.js";
+
+import {
+  registerUser,
+  loginUser,
+  authenticate,
+  authorize
+} from "./Auth.js";
+
+import fundService from "./funds.js";
+import schemeService from "./schemes.js";
+import addressService from "./addresses.js";
+import performanceService from "./performance.js";
+
+import {
+  generalLimiter,
+  authLimiter,
+  analyticsLimiter,
+  predictionLimiter
+} from "./rateLimit.js";
+
+import prisma from "./db.js";
+
+const app = express();
+
+app.disable("x-powered-by");
+
+app.use(helmet());
+
+app.use(cors({
+  origin: process.env.CLIENT_URL || "http://localhost:5173",
+  methods: ["GET", "POST", "PUT", "DELETE"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization"
+  ]
+}));
+
+app.use(express.json({ limit: "1mb" }));
+
+app.use(morgan("combined"));
+
+app.use(generalLimiter);
+
+
+// ======================================
+// HEALTH CHECK
+// ======================================
+
+app.get("/health", (req, res) => {
+  successResponse(res, "API is running", {
+    service: "BS-VF-2026 Financial Intelligence",
+    status: "healthy"
+  });
+});
+
+
+// ======================================
+// AUTHENTICATION
+// ======================================
+
+app.post(
+  `${API_ENDPOINTS.AUTH}/register`,
+  authLimiter,
+  asyncHandler(async (req, res) => {
+
+    const user = await registerUser(req.body);
+
+    successResponse(
+      res,
+      "Registration successful",
+      user,
+      201
+    );
+
+  })
+);
+
+app.post(
+  `${API_ENDPOINTS.AUTH}/login`,
+  authLimiter,
+  asyncHandler(async (req, res) => {
+
+    const result = await loginUser(req.body);
+
+    successResponse(
+      res,
+      "Login successful",
+      result
+    );
+
+  })
+);
+
+
+// ======================================
+// FUND MANAGEMENT
+// ======================================
+
+app.get(
+  API_ENDPOINTS.FUNDS,
+  asyncHandler(async (req, res) => {
+
+    const result = await fundService.getAllFunds(
+      req.query
+    );
+
+    successResponse(
+      res,
+      "Funds retrieved successfully",
+      result
+    );
+
+  })
+);
+
+app.get(
+  `${API_ENDPOINTS.FUNDS}/:id`,
+  asyncHandler(async (req, res) => {
+
+    const fund = await fundService.getFundById(
+      req.params.id
+    );
+
+    if (!fund) {
+      return res.status(404).json({
+        success: false,
+        message: "Fund not found."
+      });
+    }
+
+    successResponse(
+      res,
+      "Fund details retrieved",
+      fund
+    );
+
+  })
+);
+
+app.post(
+  API_ENDPOINTS.FUNDS,
+  authenticate,
+  authorize("ADMIN", "ANALYST"),
+  asyncHandler(async (req, res) => {
+
+    const fund = await fundService.createFund(
+      req.body
+    );
+
+    successResponse(
+      res,
+      "Fund created successfully",
+      fund,
+      201
+    );
+
+  })
+);
+
+
+// ======================================
+// SCHEME MANAGEMENT
+// ======================================
+
+app.get(
+  API_ENDPOINTS.SCHEMES,
+  asyncHandler(async (req, res) => {
+
+    const schemes = await schemeService.getAllSchemes(
+      req.query
+    );
+
+    successResponse(
+      res,
+      "Schemes retrieved successfully",
+      schemes
+    );
+
+  })
+);
+
+app.get(
+  `${API_ENDPOINTS.SCHEMES}/:code`,
+  asyncHandler(async (req, res) => {
+
+    const scheme = await schemeService.getSchemeByCode(
+      req.params.code
+    );
+
+    if (!scheme) {
+      return res.status(404).json({
+        success: false,
+        message: "Scheme not found."
+      });
+    }
+
+    successResponse(
+      res,
+      "Scheme retrieved successfully",
+      scheme
+    );
+
+  })
+);
+
+app.post(
+  API_ENDPOINTS.SCHEMES,
+  authenticate,
+  authorize("ADMIN", "ANALYST"),
+  asyncHandler(async (req, res) => {
+
+    const scheme = await schemeService.createScheme(
+      req.body
+    );
+
+    successResponse(
+      res,
+      "Scheme created successfully",
+      scheme,
+      201
+    );
+
+  })
+);
+
+
+// ======================================
+// PERFORMANCE ANALYTICS
+// ======================================
+
+app.get(
+  `${API_ENDPOINTS.PERFORMANCE}/:fundId`,
+  analyticsLimiter,
+  asyncHandler(async (req, res) => {
+
+    const report =
+      await performanceService.getFundPerformance(
+        req.params.fundId
+      );
+
+    successResponse(
+      res,
+      "Performance report generated",
+      report
+    );
+
+  })
+);
+
+
+// ======================================
+// SIP MANAGEMENT
+// ======================================
+
+app.post(
+  API_ENDPOINTS.SIP,
+  authenticate,
+  asyncHandler(async (req, res) => {
+
+    const {
+      schemeCode,
+      amount,
+      transactionDate
+    } = req.body;
+
+    if (
+      !schemeCode ||
+      !Number.isFinite(Number(amount)) ||
+      Number(amount) <= 0 ||
+      !transactionDate ||
+      Number.isNaN(Date.parse(transactionDate))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid scheme, amount and date are required."
+      });
+    }
+
+    const scheme = await prisma.scheme.findUnique({
+      where: { schemeCode }
+    });
+
+    if (!scheme) {
+      return res.status(404).json({
+        success: false,
+        message: "Scheme not found."
+      });
+    }
+
+    const record = await prisma.sIPRecord.create({
+      data: {
+        userId: req.user.id,
+        schemeCode,
+        amount: Number(amount),
+        transactionDate: new Date(transactionDate)
+      }
+    });
+
+    successResponse(
+      res,
+      "SIP record created",
+      record,
+      201
+    );
+
+  })
+);
+
+
+// ======================================
+// ADDRESS API
+// ======================================
+
+app.get(
+  `${API_ENDPOINTS.ADDRESSES}/states`,
+  asyncHandler(async (req, res) => {
+
+    const states = await addressService.getStates();
+
+    successResponse(res, "States retrieved", states);
+
+  })
+);
+
+app.get(
+  `${API_ENDPOINTS.ADDRESSES}/districts/:stateId`,
+  asyncHandler(async (req, res) => {
+
+    const districts =
+      await addressService.getDistricts(
+        req.params.stateId
+      );
+
+    successResponse(
+      res,
+      "Districts retrieved",
+      districts
+    );
+
+  })
+);
+
+app.get(
+  `${API_ENDPOINTS.ADDRESSES}/subdistricts/:districtId`,
+  asyncHandler(async (req, res) => {
+
+    const subDistricts =
+      await addressService.getSubDistricts(
+        req.params.districtId
+      );
+
+    successResponse(
+      res,
+      "Sub-districts retrieved",
+      subDistricts
+    );
+
+  })
+);
+
+app.get(
+  `${API_ENDPOINTS.ADDRESSES}/villages/:subDistrictId`,
+  asyncHandler(async (req, res) => {
+
+    const villages =
+      await addressService.getVillages(
+        req.params.subDistrictId
+      );
+
+    successResponse(
+      res,
+      "Villages retrieved",
+      villages
+    );
+
+  })
+);
+
+app.get(
+  `${API_ENDPOINTS.ADDRESSES}/search`,
+  asyncHandler(async (req, res) => {
+
+    const villages =
+      await addressService.searchVillages(
+        req.query.q
+      );
+
+    successResponse(
+      res,
+      "Village search completed",
+      villages
+    );
+
+  })
+);
+
+
+// ======================================
+// MACHINE LEARNING PREDICTION
+// ======================================
+
+app.post(
+  `${API_ENDPOINTS.PREDICTIONS}/:fundId`,
+  authenticate,
+  predictionLimiter,
+  asyncHandler(async (req, res) => {
+
+    return res.status(501).json({
+      success: false,
+      message:
+        "ML prediction service requires the Python model service to be configured."
+    });
+
+  })
+);
+
+
+// ======================================
+// ERROR HANDLING
+// ======================================
+
+app.use((req, res) => {
+
+  res.status(404).json({
+    success: false,
+    message: "API endpoint not found."
+  });
+
+});
+
+app.use((error, req, res, next) => {
+
+  console.error(error);
+
+  const statusCode =
+    error.statusCode ||
+    (error.code === "P2002" ? 409 :
+      error.code === "P2025" ? 404 : 500);
+
+  res.status(statusCode).json({
+    success: false,
+    message:
+      statusCode === 500
+        ? "Internal server error."
+        : error.message
+  });
+
+});
+
+export default app;
+
+On Wed, 2 Dec, 2026, 9:24 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// schemes.js
+// Mutual Fund Scheme Management
+// BS-VF-2026
+
+import prisma from "./db.js";
+
+const schemeService = {
+
+  // Add a new scheme
+  async createScheme(data) {
+
+    const {
+      schemeCode,
+      schemeName,
+      schemeType,
+      fundId
+    } = data;
+
+    if (!schemeCode || !schemeName || !fundId) {
+      throw new Error(
+        "Scheme code, name and fund ID are required."
+      );
+    }
+
+    return prisma.scheme.create({
+      data: {
+        schemeCode: String(schemeCode).trim(),
+        schemeName: schemeName.trim(),
+        schemeType,
+        fundId: Number(fundId)
+      }
+    });
+  },
+
+  // Get all schemes
+  async getAllSchemes({
+    fundId,
+    schemeType,
+    search,
+    page = 1,
+    limit = 20
+  } = {}) {
+
+    const pageNumber = Math.max(1, Number(page));
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(limit))
+    );
+
+    const where = {};
+
+    if (fundId) {
+      where.fundId = Number(fundId);
+    }
+
+    if (schemeType) {
+      where.schemeType = schemeType;
+    }
+
+    if (search) {
+      where.schemeName = {
+        contains: search,
+        mode: "insensitive"
+      };
+    }
+
+    const [schemes, total] = await Promise.all([
+      prisma.scheme.findMany({
+        where,
+        include: {
+          fund: true
+        },
+        skip: (pageNumber - 1) * pageSize,
+        take: pageSize,
+        orderBy: {
+          schemeName: "asc"
+        }
+      }),
+
+      prisma.scheme.count({ where })
+    ]);
+
+    return {
+      schemes,
+      pagination: {
+        total,
+        page: pageNumber,
+        limit: pageSize,
+        totalPages: Math.ceil(total / pageSize)
+      }
+    };
+  },
+
+  // Get scheme using its code
+  async getSchemeByCode(schemeCode) {
+
+    return prisma.scheme.findUnique({
+      where: {
+        schemeCode: String(schemeCode)
+      },
+      include: {
+        fund: true
+      }
+    });
+  },
+
+  // Update scheme
+  async updateScheme(id, data) {
+
+    const allowedFields = [
+      "schemeName",
+      "schemeType",
+      "fundId"
+    ];
+
+    const updateData = {};
+
+    for (const field of allowedFields) {
+      if (data[field] !== undefined) {
+        updateData[field] =
+          field === "fundId"
+            ? Number(data[field])
+            : data[field];
+      }
+    }
+
+    return prisma.scheme.update({
+      where: {
+        id: Number(id)
+      },
+      data: updateData
+    });
+  },
+
+  // Delete scheme
+  async deleteScheme(id) {
+
+    return prisma.scheme.delete({
+      where: {
+        id: Number(id)
+      }
+    });
+  }
+
+};
+
+export default schemeService;
+
+On Wed, 2 Dec, 2026, 9:22 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// BS-VF-2026
+// Financial Intelligence Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ANALYST
+  ADMIN
+}
+
+model User {
+  id Int @id @default(autoincrement())
+  name String
+  email String @unique
+  password String
+  role UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sipRecords SIPRecord[]
+}
+
+model Fund {
+  id Int @id @default(autoincrement())
+  fundName String
+  category String
+  amc String?
+  benchmark String?
+  expenseRatio Float?
+  riskLevel String?
+  createdAt DateTime @default(now())
+
+  schemes Scheme[]
+  navHistory FundNAV[]
+  performance Performance[]
+}
+
+model Scheme {
+  id Int @id @default(autoincrement())
+  schemeCode String @unique
+  schemeName String
+  schemeType String?
+  fundId Int
+  createdAt DateTime @default(now())
+
+  fund Fund @relation(fields: [fundId], references: [id])
+}
+
+model FundNAV {
+  id Int @id @default(autoincrement())
+  fundId Int
+  date DateTime
+  nav Float
+
+  fund Fund @relation(fields: [fundId], references: [id], onDelete: Cascade)
+
+  @@unique([fundId, date])
+  @@index([date])
+}
+
+model Performance {
+  id Int @id @default(autoincrement())
+  fundId Int
+  annualReturn Float?
+  sharpeRatio Float?
+  sortinoRatio Float?
+  alpha Float?
+  beta Float?
+  maxDrawdown Float?
+  calculatedAt DateTime @default(now())
+
+  fund Fund @relation(fields: [fundId], references: [id], onDelete: Cascade)
+
+  @@index([fundId, calculatedAt])
+}
+
+model SIPRecord {
+  id Int @id @default(autoincrement())
+  userId Int
+  schemeCode String
+  amount Float
+  transactionDate DateTime
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, transactionDate])
+}
+
+model State {
+  id Int @id @default(autoincrement())
+  name String @unique
+  districts District[]
+}
+
+model District {
+  id Int @id @default(autoincrement())
+  name String
+  stateId Int
+
+  state State @relation(fields: [stateId], references: [id])
+  subDistricts SubDistrict[]
+
+  @@unique([name, stateId])
+}
+
+model SubDistrict {
+  id Int @id @default(autoincrement())
+  name String
+  districtId Int
+
+  district District @relation(fields: [districtId], references: [id])
+  villages Village[]
+
+  @@unique([name, districtId])
+}
+
+model Village {
+  id Int @id @default(autoincrement())
+  name String
+  subDistrictId Int
+
+  subDistrict SubDistrict @relation(fields: [subDistrictId], references: [id])
+
+  @@unique([name, subDistrictId])
+  @@index([name])
+}
+
+On Wed, 2 Dec, 2026, 9:21 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# BS-VF-2026
+# Machine Learning and Financial Analytics Dependencies
+
+pandas>=2.2,<3.0
+numpy>=2.0,<3.0
+scikit-learn>=1.5,<2.0
+scipy>=1.13
+joblib>=1.4
+matplotlib>=3.9
+seaborn>=0.13
+openpyxl>=3.1
+SQLAlchemy>=2.0
+psycopg[binary]>=3.2
+python-dotenv>=1.0
+jupyter>=1.0
+notebook>=7.0
+
+On Wed, 2 Dec, 2026, 9:20 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// rateLimit.js
+// API Security and Rate Limiting
+// BS-VF-2026
+
+import rateLimit from "express-rate-limit";
+
+export const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many requests. Please try again later."
+  }
+});
+
+export const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many authentication attempts."
+  }
+});
+
+export const analyticsLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Analytics request limit exceeded."
+  }
+});
+
+export const predictionLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Prediction request limit exceeded."
+  }
+});
+
+On Wed, 2 Dec, 2026, 9:19 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// performance.js
+// Mutual Fund Performance Analytics
+// BS-VF-2026
+
+import prisma from "./db.js";
+
+const TRADING_DAYS = 252;
+const RISK_FREE_RATE = 0.065;
+
+const calculateReturns = (navData) => {
+
+  const sorted = [...navData].sort(
+    (a, b) => new Date(a.date) - new Date(b.date)
+  );
+
+  return sorted.slice(1).map((item, index) => ({
+    date: item.date,
+    value: Number(item.nav) /
+      Number(sorted[index].nav) - 1
+  }));
+};
+
+const mean = (values) => {
+  return values.reduce((sum, value) => sum + value, 0)
+    / values.length;
+};
+
+const standardDeviation = (values) => {
+
+  if (values.length < 2) return null;
+
+  const average = mean(values);
+
+  const variance = values.reduce(
+    (sum, value) => sum + (value - average) ** 2,
+    0
+  ) / (values.length - 1);
+
+  return Math.sqrt(variance);
+};
+
+const calculateSharpe = (returns) => {
+
+  if (returns.length < 2) return null;
+
+  const dailyRiskFree =
+    Math.pow(1 + RISK_FREE_RATE, 1 / TRADING_DAYS) - 1;
+
+  const volatility = standardDeviation(returns);
+
+  if (!volatility) return null;
+
+  return (
+    (mean(returns) - dailyRiskFree)
+    / volatility
+  ) * Math.sqrt(TRADING_DAYS);
+};
+
+const calculateCAGR = (navData) => {
+
+  if (navData.length < 2) return null;
+
+  const first = navData[0];
+  const last = navData[navData.length - 1];
+
+  const years = (
+    new Date(last.date) - new Date(first.date)
+  ) / (365.25 * 24 * 60 * 60 * 1000);
+
+  if (years <= 0) return null;
+
+  return (
+    Math.pow(
+      Number(last.nav) / Number(first.nav),
+      1 / years
+    ) - 1
+  );
+};
+
+const calculateDrawdown = (navData) => {
+
+  let peak = -Infinity;
+  let maximumDrawdown = 0;
+
+  for (const item of navData) {
+
+    const nav = Number(item.nav);
+
+    peak = Math.max(peak, nav);
+
+    const drawdown = nav / peak - 1;
+
+    maximumDrawdown = Math.min(
+      maximumDrawdown,
+      drawdown
+    );
+  }
+
+  return maximumDrawdown;
+};
+
+const performanceService = {
+
+  async getFundPerformance(fundId) {
+
+    const fund = await prisma.fund.findUnique({
+      where: {
+        id: Number(fundId)
+      }
+    });
+
+    if (!fund) {
+      throw new Error("Fund not found.");
+    }
+
+    const navData = await prisma.fundNAV.findMany({
+      where: {
+        fundId: Number(fundId)
+      },
+      orderBy: {
+        date: "asc"
+      }
+    });
+
+    if (navData.length < 2) {
+      throw new Error(
+        "Insufficient NAV history for analysis."
+      );
+    }
+
+    const returns = calculateReturns(navData);
+
+    return {
+      fundId: fund.id,
+      fundName: fund.fundName,
+      observationCount: navData.length,
+      CAGR: calculateCAGR(navData),
+      SharpeRatio: calculateSharpe(
+        returns.map(item => item.value)
+      ),
+      MaximumDrawdown: calculateDrawdown(navData),
+      DailyReturns: returns
+    };
+  }
+
+};
+
+export {
+  calculateReturns,
+  calculateSharpe,
+  calculateCAGR,
+  calculateDrawdown
+};
+
+export default performanceService;
+
+On Wed, 2 Dec, 2026, 9:18 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+{
+  "name": "bluestock-financial-intelligence",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BS-VF-2026 ML and Full Stack Financial Intelligence Platform",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:studio": "prisma studio",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "morgan": "^1.10.0",
+    "redis": "^5.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10",
+    "prisma": "^6.19.0"
+  }
+}
+
+On Wed, 2 Dec, 2026, 9:18 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+BS-VF-2026
+Machine Learning Prediction Engine
+
+Purpose:
+Predict future mutual fund NAV using historical data.
+
+Algorithm:
+Random Forest Regression
+
+Features:
+- Historical NAV
+- Daily returns
+- Moving averages
+- Rolling volatility
+- Momentum
+
+Note:
+Predictions are experimental estimates, not
+guaranteed future investment returns.
+"""
+
+import os
+import logging
+import joblib
+import numpy as np
+import pandas as pd
+
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import (
+    mean_absolute_error,
+    mean_squared_error,
+    r2_score
+)
+
+from sklearn.model_selection import TimeSeriesSplit
+
+logging.basicConfig(level=logging.INFO)
+
+MODEL_DIR = "models"
+os.makedirs(MODEL_DIR, exist_ok=True)
+
+MODEL_PATH = os.path.join(
+    MODEL_DIR,
+    "fund_prediction_model.pkl"
+)
+
+
+class FundPredictionModel:
+
+    def __init__(self):
+        self.model = RandomForestRegressor(
+            n_estimators=200,
+            max_depth=8,
+            min_samples_split=5,
+            random_state=42,
+            n_jobs=-1
+        )
+
+        self.features = [
+            "lag_1",
+            "lag_2",
+            "lag_3",
+            "ma_7",
+            "ma_30",
+            "volatility_7",
+            "momentum_7"
+        ]
+
+    def prepare_features(self, df):
+        """Create time-series prediction features."""
+
+        df = df.copy()
+
+        df["date"] = pd.to_datetime(df["date"])
+
+        df = df.sort_values("date")
+
+        df["nav"] = pd.to_numeric(
+            df["nav"],
+            errors="coerce"
+        )
+
+        df = df.dropna(subset=["nav"])
+
+        if (df["nav"] <= 0).any():
+            raise ValueError("NAV must be positive.")
+
+        df["lag_1"] = df["nav"].shift(1)
+        df["lag_2"] = df["nav"].shift(2)
+        df["lag_3"] = df["nav"].shift(3)
+
+        df["ma_7"] = df["nav"].rolling(7).mean()
+
+        df["ma_30"] = df["nav"].rolling(30).mean()
+
+        returns = df["nav"].pct_change()
+
+        df["volatility_7"] = returns.rolling(7).std()
+
+        df["momentum_7"] = (
+            df["nav"] / df["nav"].shift(7) - 1
+        )
+
+        df["target"] = df["nav"].shift(-1)
+
+        return df.dropna().reset_index(drop=True)
+
+    def train(self, df):
+        """Train model using chronological validation."""
+
+        prepared = self.prepare_features(df)
+
+        if len(prepared) < 50:
+            raise ValueError(
+                "At least 50 valid observations are recommended."
+            )
+
+        X = prepared[self.features]
+        y = prepared["target"]
+
+        split = int(len(prepared) * 0.8)
+
+        X_train, X_test = X.iloc[:split], X.iloc[split:]
+        y_train, y_test = y.iloc[:split], y.iloc[split:]
+
+        self.model.fit(X_train, y_train)
+
+        predictions = self.model.predict(X_test)
+
+        metrics = {
+            "MAE": mean_absolute_error(
+                y_test, predictions
+            ),
+            "RMSE": np.sqrt(
+                mean_squared_error(y_test, predictions)
+            ),
+            "R2": r2_score(
+                y_test, predictions
+            )
+        }
+
+        joblib.dump(
+            {
+                "model": self.model,
+                "features": self.features
+            },
+            MODEL_PATH
+        )
+
+        logging.info("Model training completed.")
+
+        return metrics
+
+    def load_model(self):
+        """Load saved model."""
+
+        if not os.path.exists(MODEL_PATH):
+            raise FileNotFoundError(
+                "Trained model not found."
+            )
+
+        saved = joblib.load(MODEL_PATH)
+
+        self.model = saved["model"]
+        self.features = saved["features"]
+
+    def predict_next_nav(self, df):
+        """Predict the next NAV from latest observations."""
+
+        if not os.path.exists(MODEL_PATH):
+            raise FileNotFoundError(
+                "Train the model before prediction."
+            )
+
+        self.load_model()
+
+        prepared = self.prepare_features(
+            df.assign(
+                date=pd.to_datetime(df["date"])
+            ).assign(
+                target=lambda x: x["nav"].shift(-1)
+            )
+        )
+
+        if prepared.empty:
+            raise ValueError(
+                "Insufficient data for prediction."
+            )
+
+        latest = prepared[self.features].iloc[[-1]]
+
+        prediction = self.model.predict(latest)[0]
+
+        return {
+            "predicted_nav": float(prediction),
+            "model": "Random Forest Regressor"
+        }
+
+
+if __name__ == "__main__":
+
+    sample = pd.DataFrame({
+        "date": pd.date_range(
+            "2024-01-01",
+            periods=200,
+            freq="B"
+        ),
+        "nav": np.linspace(100, 130, 200)
+        + np.random.default_rng(42).normal(0, 1, 200)
+    })
+
+    engine = FundPredictionModel()
+
+    metrics = engine.train(sample)
+
+    print("Model Evaluation:")
+    print(metrics)
+
+On Wed, 2 Dec, 2026, 9:17 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// index.js
+// Main Backend Entry Point
+// BS-VF-2026
+
+import "dotenv/config";
+import app from "./server.js";
+import {
+  connectDB,
+  disconnectDB
+} from "./db.js";
+
+const PORT = Number(process.env.PORT) || 5000;
+
+let server;
+
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    server = app.listen(PORT, () => {
+      console.log(
+        `Bluestock API running on port ${PORT}`
+      );
+    });
+
+  } catch (error) {
+    console.error(
+      "Application startup failed:",
+      error
+    );
+
+    process.exit(1);
+  }
+};
+
+const shutdown = async (signal) => {
+  console.log(`${signal} received. Shutting down.`);
+
+  if (server) {
+    server.close(async () => {
+      await disconnectDB();
+      process.exit(0);
+    });
+  } else {
+    await disconnectDB();
+    process.exit(0);
+  }
+};
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+process.on("unhandledRejection", (error) => {
+  console.error("Unhandled rejection:", error);
+  shutdown("UNHANDLED_REJECTION");
+});
+
+startServer();
+
+On Wed, 2 Dec, 2026, 9:16 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    />
+
+    <meta
+        name="description"
+        content="BS-VF-2026 Financial Intelligence Analytics Platform"
+    />
+
+    <meta
+        name="theme-color"
+        content="#101827"
+    />
+
+    <title>
+        Bluestock Financial Intelligence
+    </title>
+</head>
+
+<body>
+
+    <div id="root"></div>
+
+    <script
+        type="module"
+        src="/src/main.jsx"
+    ></script>
+
+</body>
+
+</html>
+
+On Wed, 2 Dec, 2026, 9:12 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# Dependencies
+node_modules/
+venv/
+env/
+.venv/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Node build files
+dist/
+build/
+coverage/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Generated data
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Machine learning models
+*.pkl
+*.joblib
+*.h5
+*.keras
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Docker
+.docker/
+
+# Temporary files
+*.tmp
+*.bak
+
+On Wed, 2 Dec, 2026, 9:10 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// funds.js
+// Mutual Fund Management Service
+// BS-VF-2026
+
+import prisma from "./db.js";
+
+const fundService = {
+
+  // Create a new fund
+  async createFund(data) {
+
+    const {
+      fundName,
+      category,
+      amc,
+      benchmark,
+      expenseRatio,
+      riskLevel
+    } = data;
+
+    if (!fundName || !category) {
+      throw new Error(
+        "Fund name and category are required."
+      );
+    }
+
+    return prisma.fund.create({
+      data: {
+        fundName,
+        category,
+        amc,
+        benchmark,
+        expenseRatio:
+          expenseRatio == null
+            ? null
+            : Number(expenseRatio),
+        riskLevel
+      }
+    });
+  },
+
+  // Retrieve all funds
+  async getAllFunds({
+    category,
+    riskLevel,
+    search,
+    page = 1,
+    limit = 20
+  } = {}) {
+
+    const pageNumber = Math.max(1, Number(page));
+    const pageSize = Math.min(
+      100,
+      Math.max(1, Number(limit))
+    );
+
+    const where = {};
+
+    if (category) {
+      where.category = category;
+    }
+
+    if (riskLevel) {
+      where.riskLevel = riskLevel;
+    }
+
+    if (search) {
+      where.fundName = {
+        contains: search,
+        mode: "insensitive"
+      };
+    }
+
+    const [funds, total] = await Promise.all([
+      prisma.fund.findMany({
+        where,
+        skip: (pageNumber - 1) * pageSize,
+        take: pageSize,
+        orderBy: {
+          fundName: "asc"
+        }
+      }),
+
+      prisma.fund.count({ where })
+    ]);
+
+    return {
+      funds,
+      pagination: {
+        total,
+        page: pageNumber,
+        limit: pageSize,
+        totalPages: Math.ceil(total / pageSize)
+      }
+    };
+  },
+
+  // Retrieve one fund
+  async getFundById(id) {
+
+    return prisma.fund.findUnique({
+      where: {
+        id: Number(id)
+      },
+      include: {
+        schemes: true,
+        performance: true
+      }
+    });
+  },
+
+  // Update fund
+  async updateFund(id, data) {
+
+    const allowedFields = [
+      "fundName",
+      "category",
+      "amc",
+      "benchmark",
+      "expenseRatio",
+      "riskLevel"
+    ];
+
+    const updateData = {};
+
+    for (const field of allowedFields) {
+      if (data[field] !== undefined) {
+        updateData[field] = data[field];
+      }
+    }
+
+    if (updateData.expenseRatio !== undefined) {
+      updateData.expenseRatio =
+        Number(updateData.expenseRatio);
+    }
+
+    return prisma.fund.update({
+      where: {
+        id: Number(id)
+      },
+      data: updateData
+    });
+  },
+
+  // Delete fund
+  async deleteFund(id) {
+
+    return prisma.fund.delete({
+      where: {
+        id: Number(id)
+      }
+    });
+  },
+
+  // Fund category summary
+  async getCategorySummary() {
+
+    return prisma.fund.groupBy({
+      by: ["category"],
+      _count: {
+        id: true
+      },
+      orderBy: {
+        category: "asc"
+      }
+    });
+  }
+
+};
+
+export default fundService;
+
+On Wed, 2 Dec, 2026, 9:09 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+BS-VF-2026
+Mutual Fund Data Processing Module
+
+Handles:
+- Fund information
+- Fund categorization
+- Fund filtering
+- Fund ranking
+- Risk classification
+"""
+
+import pandas as pd
+import numpy as np
+
+
+class FundAnalytics:
+
+    def __init__(self, data):
+        self.data = pd.DataFrame(data).copy()
+
+        required_columns = [
+            "fund_name",
+            "category",
+            "nav"
+        ]
+
+        missing = [
+            col for col in required_columns
+            if col not in self.data.columns
+        ]
+
+        if missing:
+            raise ValueError(
+                f"Missing required columns: {missing}"
+            )
+
+    def clean_data(self):
+
+        self.data["fund_name"] = (
+            self.data["fund_name"]
+            .astype("string")
+            .str.strip()
+        )
+
+        self.data["nav"] = pd.to_numeric(
+            self.data["nav"],
+            errors="coerce"
+        )
+
+        self.data = self.data.dropna(
+            subset=["fund_name", "nav"]
+        )
+
+        self.data = self.data[
+            self.data["nav"] > 0
+        ]
+
+        return self.data
+
+    def filter_by_category(self, category):
+
+        return self.data[
+            self.data["category"].str.lower()
+            == category.lower()
+        ]
+
+    def classify_risk(self, beta):
+
+        if pd.isna(beta):
+            return "Unclassified"
+
+        if beta < 0.7:
+            return "Low"
+
+        if beta < 1.2:
+            return "Moderate"
+
+        return "High"
+
+    def calculate_fund_score(self):
+
+        required = [
+            "sharpe_ratio",
+            "sortino_ratio",
+            "expense_ratio"
+        ]
+
+        if not all(
+            col in self.data.columns
+            for col in required
+        ):
+            raise ValueError(
+                "Performance columns are required."
+            )
+
+        sharpe = self.data["sharpe_ratio"].rank(
+            pct=True
+        )
+
+        sortino = self.data["sortino_ratio"].rank(
+            pct=True
+        )
+
+        expense = (
+            -self.data["expense_ratio"]
+        ).rank(pct=True)
+
+        self.data["fund_score"] = (
+            0.40 * sharpe
+            + 0.35 * sortino
+            + 0.25 * expense
+        ) * 100
+
+        return self.data
+
+    def get_top_funds(self, count=10):
+
+        if "fund_score" not in self.data.columns:
+            self.calculate_fund_score()
+
+        return self.data.nlargest(
+            count,
+            "fund_score"
+        )
+
+    def get_summary(self):
+
+        return {
+            "total_funds": len(self.data),
+            "categories": self.data[
+                "category"
+            ].nunique(),
+            "average_nav": self.data[
+                "nav"
+            ].mean()
+        }
+
+
+if __name__ == "__main__":
+
+    sample = pd.DataFrame({
+        "fund_name": ["Fund A", "Fund B", "Fund C"],
+        "category": ["Equity", "Debt", "Equity"],
+        "nav": [120, 105, 140],
+        "sharpe_ratio": [1.2, 0.8, 1.5],
+        "sortino_ratio": [1.4, 0.9, 1.7],
+        "expense_ratio": [0.5, 0.3, 0.6]
+    })
+
+    analytics = FundAnalytics(sample)
+
+    analytics.clean_data()
+    analytics.calculate_fund_score()
+
+    print("Fund Summary:")
+    print(analytics.get_summary())
+
+    print("\nTop Performing Funds:")
+    print(analytics.get_top_funds(3))
+
+On Wed, 2 Dec, 2026, 9:04 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+BS-VF-2026
+Financial Performance and Risk Analytics
+
+Calculates:
+1. Daily returns
+2. CAGR
+3. Sharpe ratio
+4. Sortino ratio
+5. Alpha and Beta
+6. Maximum drawdown
+7. Value at Risk
+8. Conditional Value at Risk
+9. Rolling Sharpe ratio
+"""
+
+import numpy as np
+import pandas as pd
+
+RISK_FREE_RATE = 0.065
+TRADING_DAYS = 252
+
+
+def calculate_daily_returns(nav):
+    """Calculate percentage daily NAV returns."""
+
+    nav = pd.Series(nav).dropna().astype(float)
+
+    if (nav <= 0).any():
+        raise ValueError("NAV values must be positive.")
+
+    return nav.pct_change().dropna()
+
+
+def calculate_cagr(nav):
+    """Calculate Compound Annual Growth Rate."""
+
+    nav = pd.Series(nav).dropna().astype(float)
+
+    if len(nav) < 2 or (nav <= 0).any():
+        return np.nan
+
+    years = (
+        (nav.index[-1] - nav.index[0]).days / 365.25
+        if isinstance(nav.index, pd.DatetimeIndex)
+        else (len(nav) - 1) / TRADING_DAYS
+    )
+
+    if years <= 0:
+        return np.nan
+
+    return (nav.iloc[-1] / nav.iloc[0]) ** (1 / years) - 1
+
+
+def calculate_sharpe_ratio(returns):
+    """Calculate annualized Sharpe ratio."""
+
+    returns = pd.Series(returns).dropna()
+
+    if len(returns) < 2:
+        return np.nan
+
+    daily_rf = (1 + RISK_FREE_RATE) ** (1 / TRADING_DAYS) - 1
+
+    excess_returns = returns - daily_rf
+
+    volatility = returns.std(ddof=1)
+
+    if volatility == 0:
+        return np.nan
+
+    return (
+        excess_returns.mean()
+        / volatility
+        * np.sqrt(TRADING_DAYS)
+    )
+
+
+def calculate_sortino_ratio(returns):
+    """Calculate annualized Sortino ratio."""
+
+    returns = pd.Series(returns).dropna()
+
+    if len(returns) < 2:
+        return np.nan
+
+    daily_rf = (1 + RISK_FREE_RATE) ** (1 / TRADING_DAYS) - 1
+
+    excess_returns = returns - daily_rf
+
+    downside_returns = np.minimum(
+        returns - daily_rf,
+        0
+    )
+
+    downside_deviation = np.sqrt(
+        np.mean(downside_returns ** 2)
+    )
+
+    if downside_deviation == 0:
+        return np.nan
+
+    return (
+        excess_returns.mean()
+        / downside_deviation
+        * np.sqrt(TRADING_DAYS)
+    )
+
+
+def calculate_alpha_beta(fund_returns, benchmark_returns):
+    """Calculate annualized Jensen alpha and beta."""
+
+    data = pd.concat(
+        [
+            pd.Series(fund_returns, name="fund"),
+            pd.Series(benchmark_returns, name="benchmark")
+        ],
+        axis=1
+    ).dropna()
+
+    if len(data) < 2:
+        return {"alpha": np.nan, "beta": np.nan}
+
+    x = data["benchmark"].to_numpy()
+    y = data["fund"].to_numpy()
+
+    benchmark_variance = np.var(x, ddof=1)
+
+    if benchmark_variance == 0:
+        return {"alpha": np.nan, "beta": np.nan}
+
+    beta = np.cov(y, x, ddof=1)[0, 1] / benchmark_variance
+
+    daily_rf = (1 + RISK_FREE_RATE) ** (1 / TRADING_DAYS) - 1
+
+    alpha_daily = (
+        y.mean() - daily_rf
+        - beta * (x.mean() - daily_rf)
+    )
+
+    alpha_annual = alpha_daily * TRADING_DAYS
+
+    return {
+        "alpha": alpha_annual,
+        "beta": beta
+    }
+
+
+def calculate_max_drawdown(nav):
+    """Calculate maximum drawdown."""
+
+    nav = pd.Series(nav).dropna().astype(float)
+
+    if nav.empty or (nav <= 0).any():
+        return np.nan
+
+    running_max = nav.cummax()
+
+    drawdown = nav / running_max - 1
+
+    return drawdown.min()
+
+
+def calculate_var(returns, confidence=0.95):
+    """Calculate historical Value at Risk."""
+
+    returns = pd.Series(returns).dropna()
+
+    if returns.empty or not 0 < confidence < 1:
+        return np.nan
+
+    return -returns.quantile(1 - confidence)
+
+
+def calculate_cvar(returns, confidence=0.95):
+    """Calculate historical Conditional Value at Risk."""
+
+    returns = pd.Series(returns).dropna()
+
+    if returns.empty or not 0 < confidence < 1:
+        return np.nan
+
+    threshold = returns.quantile(1 - confidence)
+
+    return -returns[returns <= threshold].mean()
+
+
+def calculate_rolling_sharpe(returns, window=90):
+    """Calculate rolling annualized Sharpe ratio."""
+
+    returns = pd.Series(returns).dropna()
+
+    daily_rf = (1 + RISK_FREE_RATE) ** (1 / TRADING_DAYS) - 1
+
+    excess = returns - daily_rf
+
+    rolling_mean = excess.rolling(window).mean()
+    rolling_std = returns.rolling(window).std()
+
+    return (
+        rolling_mean / rolling_std
+    ) * np.sqrt(TRADING_DAYS)
+
+
+def generate_performance_report(nav, benchmark_returns=None):
+    """Generate a consolidated financial metrics report."""
+
+    returns = calculate_daily_returns(nav)
+
+    alpha_beta = {
+        "alpha": np.nan,
+        "beta": np.nan
+    }
+
+    if benchmark_returns is not None:
+        alpha_beta = calculate_alpha_beta(
+            returns,
+            benchmark_returns
+        )
+
+    return {
+        "CAGR": calculate_cagr(nav),
+        "Sharpe_Ratio": calculate_sharpe_ratio(returns),
+        "Sortino_Ratio": calculate_sortino_ratio(returns),
+        "Alpha": alpha_beta["alpha"],
+        "Beta": alpha_beta["beta"],
+        "Maximum_Drawdown": calculate_max_drawdown(nav),
+        "VaR_95": calculate_var(returns),
+        "CVaR_95": calculate_cvar(returns)
+    }
+
+
+if __name__ == "__main__":
+
+    sample_nav = pd.Series(
+        [100, 102, 101, 105, 108, 106, 112],
+        index=pd.date_range(
+            "2025-01-01",
+            periods=7,
+            freq="B"
+        )
+    )
+
+    report = generate_performance_report(sample_nav)
+
+    for metric, value in report.items():
+        print(f"{metric}: {value}")
+
+On Wed, 2 Dec, 2026, 9:03 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# BS-VF-2026
+# Full-Stack Financial Intelligence Platform
+
+services:
+
+  database:
+    image: postgres:16
+    container_name: bluestock_postgres
+
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER: bluestock
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: financial_intelligence
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U bluestock -d financial_intelligence
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: bluestock_redis
+
+    restart: unless-stopped
+
+    ports:
+      - "6379:6379"
+
+    volumes:
+      - redis_data:/data
+
+    command: redis-server --appendonly yes
+
+  backend:
+    build:
+      context: ./backend
+
+    container_name: bluestock_backend
+
+    restart: unless-stopped
+
+    ports:
+      - "5000:5000"
+
+    env_file:
+      - .env
+
+    environment:
+      DATABASE_URL: postgresql://bluestock:${DB_PASSWORD}@database:5432/financial_intelligence
+      REDIS_URL: redis://redis:6379
+
+    depends_on:
+      database:
+        condition: service_healthy
+
+      redis:
+        condition: service_started
+
+volumes:
+  postgres_data:
+  redis_data:
+
+On Wed, 2 Dec, 2026, 9:02 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// db.js
+// PostgreSQL Database Connection
+// BS-VF-2026
+
+import { PrismaClient } from "@prisma/client";
+
+const globalForPrisma = globalThis;
+
+const prisma =
+  globalForPrisma.prisma ||
+  new PrismaClient({
+    log:
+      process.env.NODE_ENV === "development"
+        ? ["query", "error", "warn"]
+        : ["error"]
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+}
+
+export const connectDB = async () => {
+  try {
+    await prisma.$connect();
+    console.log("PostgreSQL database connected successfully.");
+  } catch (error) {
+    console.error("Database connection failed:", error.message);
+    throw error;
+  }
+};
+
+export const disconnectDB = async () => {
+  await prisma.$disconnect();
+  console.log("Database disconnected.");
+};
+
+export default prisma;
+
+On Wed, 2 Dec, 2026, 9:00 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// ===========================================
+// BS-VF-2026
+// FINANCIAL INTELLIGENCE ANALYTICS PLATFORM
+// POWER BI DAX MEASURES
+// ===========================================
+
+
+// 1. Total Assets Under Management
+
+Total AUM =
+SUM(Funds[AUM])
+
+
+// 2. Total Number of Funds
+
+Total Funds =
+DISTINCTCOUNT(Funds[Fund_ID])
+
+
+// 3. Average NAV
+
+Average NAV =
+AVERAGE(Fund_NAV[NAV])
+
+
+// 4. Latest NAV
+
+Latest NAV =
+VAR LatestDate =
+    MAX(Fund_NAV[Date])
+RETURN
+    CALCULATE(
+        AVERAGE(Fund_NAV[NAV]),
+        Fund_NAV[Date] = LatestDate
+    )
+
+
+// 5. Total Investors
+
+Total Investors =
+DISTINCTCOUNT(Investors[Investor_ID])
+
+
+// 6. Total Investment
+
+Total Investment =
+SUM(Transactions[Amount])
+
+
+// 7. SIP Investment
+
+Total SIP Investment =
+CALCULATE(
+    [Total Investment],
+    Transactions[Transaction_Type] = "SIP"
+)
+
+
+// 8. Lumpsum Investment
+
+Total Lumpsum Investment =
+CALCULATE(
+    [Total Investment],
+    Transactions[Transaction_Type] = "Lumpsum"
+)
+
+
+// 9. Redemption Amount
+
+Total Redemption =
+CALCULATE(
+    [Total Investment],
+    Transactions[Transaction_Type] = "Redemption"
+)
+
+
+// 10. Average Expense Ratio
+
+Average Expense Ratio =
+AVERAGE(Funds[Expense_Ratio])
+
+
+// 11. Number of Schemes
+
+Total Schemes =
+DISTINCTCOUNT(Schemes[Scheme_ID])
+
+
+// 12. Average Fund Return
+
+Average Fund Return =
+AVERAGE(Performance[Annual_Return])
+
+
+// 13. Average Sharpe Ratio
+
+Average Sharpe Ratio =
+AVERAGE(Performance[Sharpe_Ratio])
+
+
+// 14. Average Sortino Ratio
+
+Average Sortino Ratio =
+AVERAGE(Performance[Sortino_Ratio])
+
+
+// 15. Average Beta
+
+Average Beta =
+AVERAGE(Performance[Beta])
+
+
+// 16. Average Alpha
+
+Average Alpha =
+AVERAGE(Performance[Alpha])
+
+
+// 17. Maximum Drawdown
+
+Maximum Drawdown =
+MIN(Performance[Drawdown])
+
+
+// 18. Total Transaction Count
+
+Total Transactions =
+COUNTROWS(Transactions)
+
+
+// 19. Average SIP Amount
+
+Average SIP Amount =
+CALCULATE(
+    AVERAGE(Transactions[Amount]),
+    Transactions[Transaction_Type] = "SIP"
+)
+
+
+// 20. Investment Growth
+
+Investment Growth =
+DIVIDE(
+    [Total Investment] -
+    [Total Redemption],
+    [Total Investment],
+    0
+)
+
+
+// 21. Fund Count by Category
+
+Funds by Category =
+DISTINCTCOUNT(Funds[Fund_ID])
+
+
+// 22. Predicted Fund Score
+
+Average ML Score =
+AVERAGE(ML_Predictions[Predicted_Score])
+
+
+// 23. Risk Classification
+
+Risk Classification =
+SWITCH(
+    TRUE(),
+    [Average Beta] < 0.7, "Low Risk",
+    [Average Beta] < 1.2, "Moderate Risk",
+    "High Risk"
+)
+
+
+// 24. Investment Share
+
+Investment Share =
+DIVIDE(
+    [Total Investment],
+    CALCULATE(
+        [Total Investment],
+        ALL(Funds)
+    ),
+    0
+)
+
+On Wed, 2 Dec, 2026, 8:58 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+"""
+BS-VF-2026
+Financial Intelligence Analytics Platform
+
+Data Cleaning and Preprocessing Module
+
+Functions:
+1. Load raw mutual fund data
+2. Remove duplicates
+3. Handle missing values
+4. Convert data types
+5. Validate NAV values
+6. Generate cleaned datasets
+"""
+
+import os
+import logging
+import pandas as pd
+import numpy as np
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+RAW_DIR = "data/raw"
+PROCESSED_DIR = "data/processed"
+
+os.makedirs(PROCESSED_DIR, exist_ok=True)
+
+
+def load_data(file_path):
+    """Load CSV or Excel financial datasets."""
+
+    if not os.path.exists(file_path):
+        raise FileNotFoundError(f"File not found: {file_path}")
+
+    extension = os.path.splitext(file_path)[1].lower()
+
+    if extension == ".csv":
+        return pd.read_csv(file_path)
+
+    if extension in [".xlsx", ".xls"]:
+        return pd.read_excel(file_path)
+
+    raise ValueError("Unsupported file format.")
+
+
+def clean_column_names(df):
+    """Standardize column names."""
+
+    df.columns = (
+        df.columns
+        .str.strip()
+        .str.lower()
+        .str.replace(" ", "_")
+        .str.replace(r"[^a-z0-9_]", "", regex=True)
+    )
+
+    return df
+
+
+def remove_duplicates(df):
+    """Remove duplicate records."""
+
+    before = len(df)
+    df = df.drop_duplicates()
+    logging.info("Removed %s duplicate records.", before - len(df))
+
+    return df
+
+
+def clean_nav_data(df):
+    """Clean mutual fund NAV data."""
+
+    df = clean_column_names(df)
+
+    required = {"date", "nav"}
+
+    if not required.issubset(df.columns):
+        raise ValueError("Dataset must contain date and nav columns.")
+
+    df["date"] = pd.to_datetime(
+        df["date"],
+        errors="coerce",
+        dayfirst=True
+    )
+
+    df["nav"] = pd.to_numeric(
+        df["nav"],
+        errors="coerce"
+    )
+
+    df = df.dropna(subset=["date", "nav"])
+
+    df = df[df["nav"] > 0]
+
+    df = remove_duplicates(df)
+
+    df = df.sort_values("date")
+
+    df = df.drop_duplicates(
+        subset=["date"],
+        keep="last"
+    )
+
+    return df.reset_index(drop=True)
+
+
+def clean_fund_data(df):
+    """Clean mutual fund scheme information."""
+
+    df = clean_column_names(df)
+    df = remove_duplicates(df)
+
+    if "scheme_name" in df.columns:
+        df["scheme_name"] = (
+            df["scheme_name"]
+            .astype("string")
+            .str.strip()
+        )
+
+    if "expense_ratio" in df.columns:
+        df["expense_ratio"] = pd.to_numeric(
+            df["expense_ratio"],
+            errors="coerce"
+        )
+
+    return df
+
+
+def generate_returns(df):
+    """Calculate daily NAV returns."""
+
+    df = df.copy()
+
+    df["daily_return"] = df["nav"].pct_change()
+
+    return df
+
+
+def save_cleaned_data(df, filename):
+    """Save cleaned data as CSV."""
+
+    output_path = os.path.join(
+        PROCESSED_DIR,
+        filename
+    )
+
+    df.to_csv(output_path, index=False)
+
+    logging.info("Saved cleaned dataset: %s", output_path)
+
+    return output_path
+
+
+def run_pipeline(input_file):
+    """Execute the complete cleaning pipeline."""
+
+    logging.info("Starting data cleaning pipeline.")
+
+    df = load_data(input_file)
+
+    df = clean_nav_data(df)
+
+    df = generate_returns(df)
+
+    save_cleaned_data(
+        df,
+        "cleaned_fund_data.csv"
+    )
+
+    logging.info("Data cleaning completed successfully.")
+
+    return df
+
+
+if __name__ == "__main__":
+
+    input_file = os.path.join(
+        RAW_DIR,
+        "fund_data.csv"
+    )
+
+    try:
+        cleaned_data = run_pipeline(input_file)
+
+        print(cleaned_data.head())
+
+    except Exception as error:
+        logging.error("Pipeline failed: %s", error)
+        raise
+
+On Wed, 2 Dec, 2026, 8:55 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+bluestock-village-BS-VF-2026/
+│
+├── backend/
+│ ├── src/
+│ │ ├── addresses.js
+│ │ ├── api.js
+│ │ ├── Auth.js
+│ │ ├── db.js
+│ │ ├── funds.js
+│ │ ├── performance.js
+│ │ ├── rateLimit.js
+│ │ ├── schemes.js
+│ │ ├── server.js
+│ │ └── sipcode.js
+│ │
+│ ├── prisma/
+│ │ └── schema.prisma
+│ ├── package.json
+│ └── Dockerfile
+│
+├── ml/
+│ ├── data_cleaning.py
+│ ├── financial_metrics.py
+│ ├── ml_prediction.py
+│ └── requirements.txt
+│
+├── analytics/
+│ └── dax_measures.dax
+│
+├── frontend/
+│
+├── docker-compose.yml
+└── .gitignore
+
+On Wed, 2 Dec, 2026, 8:54 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// Auth.js
+// Authentication and Authorization
+// BS-VF-2026
+
+import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
+import prisma from "./db.js";
+
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is not configured.");
+}
+
+export const hashPassword = async (password) => {
+  return bcrypt.hash(password, 12);
+};
+
+export const comparePassword = async (password, hashedPassword) => {
+  return bcrypt.compare(password, hashedPassword);
+};
+
+export const generateToken = (user) => {
+  return jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role
+    },
+    JWT_SECRET,
+    { expiresIn: "1d" }
+  );
+};
+
+export const registerUser = async ({
+  name,
+  email,
+  password
+}) => {
+  if (!name || !email || !password) {
+    throw new Error("All registration fields are required.");
+  }
+
+  if (password.length < 8) {
+    throw new Error("Password must contain at least 8 characters.");
+  }
+
+  const existingUser = await prisma.user.findUnique({
+    where: { email: email.toLowerCase().trim() }
+  });
+
+  if (existingUser) {
+    throw new Error("Email is already registered.");
+  }
+
+  const hashedPassword = await hashPassword(password);
+
+  return prisma.user.create({
+    data: {
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      password: hashedPassword
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      createdAt: true
+    }
+  });
+};
+
+export const loginUser = async ({ email, password }) => {
+  const user = await prisma.user.findUnique({
+    where: { email: email.toLowerCase().trim() }
+  });
+
+  if (!user || !(await comparePassword(password, user.password))) {
+    throw new Error("Invalid email or password.");
+  }
+
+  const token = generateToken(user);
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role
+    }
+  };
+};
+
+export const authenticate = (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader?.startsWith("Bearer ")) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication token required."
+    });
+  }
+
+  try {
+    const token = authHeader.split(" ")[1];
+    req.user = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token."
+    });
+  }
+};
+
+export const authorize = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied."
+      });
+    }
+
+    next();
+  };
+};
+
+On Wed, 2 Dec, 2026, 8:53 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// api.js
+// API Configuration and Response Utilities
+// BS-VF-2026
+
+export const API_VERSION = "v1";
+
+export const API_PREFIX = `/api/${API_VERSION}`;
+
+export const API_ENDPOINTS = {
+  AUTH: `${API_PREFIX}/auth`,
+  FUNDS: `${API_PREFIX}/funds`,
+  SCHEMES: `${API_PREFIX}/schemes`,
+  PERFORMANCE: `${API_PREFIX}/performance`,
+  ANALYTICS: `${API_PREFIX}/analytics`,
+  PREDICTIONS: `${API_PREFIX}/predictions`,
+  SIP: `${API_PREFIX}/sip`,
+  ADDRESSES: `${API_PREFIX}/addresses`
+};
+
+export const successResponse = (
+  res,
+  message,
+  data = null,
+  statusCode = 200
+) => {
+  return res.status(statusCode).json({
+    success: true,
+    message,
+    data,
+    timestamp: new Date().toISOString()
+  });
+};
+
+export const errorResponse = (
+  res,
+  message,
+  statusCode = 500
+) => {
+  return res.status(statusCode).json({
+    success: false,
+    message,
+    data: null,
+    timestamp: new Date().toISOString()
+  });
+};
+
+export const asyncHandler = (fn) => {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+};
+
+On Wed, 2 Dec, 2026, 8:53 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// api.js
+// API Configuration and Response Utilities
+// BS-VF-2026
+
+export const API_VERSION = "v1";
+
+export const API_PREFIX = `/api/${API_VERSION}`;
+
+export const API_ENDPOINTS = {
+  AUTH: `${API_PREFIX}/auth`,
+  FUNDS: `${API_PREFIX}/funds`,
+  SCHEMES: `${API_PREFIX}/schemes`,
+  PERFORMANCE: `${API_PREFIX}/performance`,
+  ANALYTICS: `${API_PREFIX}/analytics`,
+  PREDICTIONS: `${API_PREFIX}/predictions`,
+  SIP: `${API_PREFIX}/sip`,
+  ADDRESSES: `${API_PREFIX}/addresses`
+};
+
+export const successResponse = (
+  res,
+  message,
+  data = null,
+  statusCode = 200
+) => {
+  return res.status(statusCode).json({
+    success: true,
+    message,
+    data,
+    timestamp: new Date().toISOString()
+  });
+};
+
+export const errorResponse = (
+  res,
+  message,
+  statusCode = 500
+) => {
+  return res.status(statusCode).json({
+    success: false,
+    message,
+    data: null,
+    timestamp: new Date().toISOString()
+  });
+};
+
+export const asyncHandler = (fn) => {
+  return (req, res, next) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+};
+
+On Wed, 2 Dec, 2026, 8:52 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+// addresses.js
+// Village-level Address Data Service
+// BS-VF-2026
+
+import prisma from "./db.js";
+
+const addressService = {
+  // Get all states
+  async getStates() {
+    return await prisma.state.findMany({
+      orderBy: { name: "asc" }
+    });
+  },
+
+  // Get districts belonging to a state
+  async getDistricts(stateId) {
+    return await prisma.district.findMany({
+      where: { stateId: Number(stateId) },
+      orderBy: { name: "asc" }
+    });
+  },
+
+  // Get sub-districts belonging to a district
+  async getSubDistricts(districtId) {
+    return await prisma.subDistrict.findMany({
+      where: { districtId: Number(districtId) },
+      orderBy: { name: "asc" }
+    });
+  },
+
+  // Get villages belonging to a sub-district
+  async getVillages(subDistrictId) {
+    return await prisma.village.findMany({
+      where: {
+        subDistrictId: Number(subDistrictId)
+      },
+      orderBy: { name: "asc" }
+    });
+  },
+
+  // Search villages by name
+  async searchVillages(searchTerm) {
+    if (!searchTerm || searchTerm.trim().length < 2) {
+      return [];
+    }
+
+    return await prisma.village.findMany({
+      where: {
+        name: {
+          contains: searchTerm.trim(),
+          mode: "insensitive"
+        }
+      },
+      include: {
+        subDistrict: {
+          include: {
+            district: {
+              include: {
+                state: true
+              }
+            }
+          }
+        }
+      },
+      take: 20,
+      orderBy: { name: "asc" }
+    });
+  },
+
+  // Get complete address hierarchy
+  async getVillageDetails(villageId) {
+    return await prisma.village.findUnique({
+      where: { id: Number(villageId) },
+      include: {
+        subDistrict: {
+          include: {
+            district: {
+              include: {
+                state: true
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+};
+
+export default addressService;
+
+On Wed, 2 Dec, 2026, 8:48 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+CREATE TABLE IF NOT EXISTS states (
+    state_id SERIAL PRIMARY KEY,
+    state_code VARCHAR(20) UNIQUE,
+    state_name VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS districts (
+    district_id SERIAL PRIMARY KEY,
+    district_code VARCHAR(30),
+    district_name VARCHAR(150) NOT NULL,
+    state_id INT REFERENCES states(state_id)
+);
+
+CREATE TABLE IF NOT EXISTS subdistricts (
+    subdistrict_id SERIAL PRIMARY KEY,
+    subdistrict_code VARCHAR(30),
+    subdistrict_name VARCHAR(150) NOT NULL,
+    district_id INT REFERENCES districts(district_id)
+);
+
+CREATE TABLE IF NOT EXISTS villages (
+    village_id SERIAL PRIMARY KEY,
+    village_code VARCHAR(30),
+    village_name VARCHAR(150) NOT NULL,
+    subdistrict_id INT REFERENCES subdistricts(subdistrict_id)
+);
+
+CREATE TABLE IF NOT EXISTS pincodes (
+    pincode_id SERIAL PRIMARY KEY,
+    pincode VARCHAR(6) NOT NULL,
+    village_id INT REFERENCES villages(village_id)
+);
+
+CREATE INDEX idx_state_name
+ON states(state_name);
+
+CREATE INDEX idx_district_name
+ON districts(district_name);
+
+CREATE INDEX idx_village_name
+ON villages(village_name);
+
+CREATE INDEX idx_pincode
+ON pincodes(pincode);
+
+On Wed, 2 Dec, 2026, 8:48 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+# Bluestock Village - BS-VF-2026
+
+## End-to-End Financial Intelligence Analytics Platform
+
+An integrated Machine Learning and Full Stack Financial Analytics
+Platform designed to provide mutual fund analytics, financial
+performance evaluation, risk assessment, geographic intelligence
+and business-to-business financial data services.
+
+## Project Objectives
+
+- Develop a centralized financial intelligence platform.
+- Automate financial data ingestion and cleaning.
+- Analyze mutual fund performance.
+- Calculate financial risk metrics.
+- Implement machine learning-based predictions.
+- Develop RESTful APIs.
+- Provide B2B financial data services.
+- Integrate geographic hierarchy and PIN code services.
+- Build interactive business analytics dashboards.
+
+## Technology Stack
+
+### Frontend
+- React.js
+- HTML5
+- CSS3
+- JavaScript
+
+### Backend
+- Node.js
+- Express.js
+- REST APIs
+- JWT Authentication
+
+### Database
+- PostgreSQL
+- SQL
+
+### Machine Learning
+- Python
+- Pandas
+- NumPy
+- Scikit-learn
+
+### Business Intelligence
+- Power BI
+- DAX
+
+### Deployment
+- Docker
+- Git
+- GitHub
+
+## Major Modules
+
+1. Data Ingestion and ETL
+2. Data Cleaning and Transformation
+3. Database Management
+4. Mutual Fund Analytics
+5. Financial Performance Metrics
+6. Risk Analytics
+7. Machine Learning Predictions
+8. Geographic Intelligence
+9. B2B Client Portal
+10. REST API Development
+11. Business Intelligence Dashboard
+
+## Installation
+
+Clone the repository:
+
+git clone YOUR_GITHUB_REPOSITORY_URL
+
+Navigate to the project:
+
+cd bluestock-village-BS-VF-2026
+
+Install backend dependencies:
+
+cd backend
+npm install
+
+Start the server:
+
+npm start
+
+## API Services
+
+- Funds API
+- Schemes API
+- Performance API
+- Address API
+- PIN Code API
+- Financial Analytics API
+- B2B Client API
+
+## Project Identification
+
+Project ID: BS-VF-2026
+
+Project Name: Bluestock Village
+
+Project Type: ML and Full Stack Capstone Synergy
+
+On Wed, 2 Dec, 2026, 8:47 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+CREATE TABLE IF NOT EXISTS funds (
+    id SERIAL PRIMARY KEY,
+
+    scheme_code VARCHAR(50) UNIQUE NOT NULL,
+
+    fund_name VARCHAR(255) NOT NULL,
+
+    fund_house VARCHAR(255),
+
+    category VARCHAR(100),
+
+    sub_category VARCHAR(100),
+
+    scheme_type VARCHAR(100),
+
+    latest_nav DECIMAL(15,6),
+
+    nav_date DATE,
+
+    inception_date DATE,
+
+    expense_ratio DECIMAL(8,4),
+
+    aum DECIMAL(20,2),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_fund_name
+ON funds(fund_name);
+
+CREATE INDEX idx_fund_category
+ON funds(category);
+
+CREATE INDEX idx_scheme_code
+ON funds(scheme_code);
+
+On Wed, 2 Dec, 2026, 8:46 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY backend/package*.json ./
+
+RUN npm install --omit=dev
+
+COPY backend/ .
+
+ENV NODE_ENV=production
+
+EXPOSE 5000
+
+CMD ["node", "server.js"]
+
+On Wed, 2 Dec, 2026, 8:45 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+const express = require("express");
+const router = express.Router();
+
+const demoClient = {
+  clientId: "BS-VF-2026",
+  clientName: "Bluestock Village",
+  clientType: "B2B",
+  status: "Active",
+  subscription: "Professional",
+  apiAccess: true,
+  services: [
+    "Mutual Fund Analytics",
+    "Financial Performance",
+    "Risk Analytics",
+    "ML Predictions",
+    "Geographic Data API"
+  ]
+};
+
+router.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Demo client details retrieved successfully",
+    data: demoClient
+  });
+});
+
+router.get("/services", (req, res) => {
+  res.json({
+    success: true,
+    clientId: demoClient.clientId,
+    services: demoClient.services
+  });
+});
+
+module.exports = router;
+
+On Wed, 2 Dec, 2026, 8:44 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+const express = require("express");
+const cors = require("cors");
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+const PORT = 5000;
+
+// Demo API key. Replace with secure authentication
+// before using this portal in production.
+const API_KEY = process.env.API_KEY || "B2B-DEMO-2026";
+
+const funds = [
+  {
+    id: 1,
+    name: "HDFC Flexi Cap Fund",
+    category: "Equity",
+    nav: 185.42,
+    cagr: 18.5,
+    sharpe: 1.42,
+    alpha: 3.2,
+    beta: 0.91
+  },
+  {
+    id: 2,
+    name: "SBI Bluechip Fund",
+    category: "Large Cap",
+    nav: 92.65,
+    cagr: 15.8,
+    sharpe: 1.25,
+    alpha: 2.4,
+    beta: 0.88
+  },
+  {
+    id: 3,
+    name: "ICICI Prudential Technology Fund",
+    category: "Sectoral",
+    nav: 145.20,
+    cagr: 21.3,
+    sharpe: 1.51,
+    alpha: 4.1,
+    beta: 1.12
+  }
+];
+
+// API key authentication middleware
+function authenticate(req, res, next) {
+  const key = req.headers["x-api-key"];
+
+  if (key !== API_KEY) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid API key"
+    });
+  }
+
+  next();
+}
+
+// Health check
+app.get("/", (req, res) => {
+  res.json({
+    message: "Financial Intelligence API is running"
+  });
+});
+
+// B2B authentication
+app.post("/api/v1/auth/login", (req, res) => {
+  const { email, password } = req.body;
+
+  if (
+    email === "client@demo.com" &&
+    password === "demo123"
+  ) {
+    return res.json({
+      success: true,
+      client: "Demo Business Client",
+      apiKey: API_KEY,
+      message: "Login successful"
+    });
+  }
+
+  res.status(401).json({
+    success: false,
+    message: "Invalid email or password"
+  });
+});
+
+// Get mutual funds
+app.get("/api/v1/funds", authenticate, (req, res) => {
+  res.json({
+    success: true,
+    total: funds.length,
+    data: funds
+  });
+});
+
+// Fund performance
+app.get("/api/v1/performance", authenticate, (req, res) => {
+  const performance = funds.map(fund => ({
+    name: fund.name,
+    cagr: fund.cagr,
+    nav: fund.nav
+  }));
+
+  res.json({
+    success: true,
+    data: performance
+  });
+});
+
+// Risk analytics
+app.get("/api/v1/risk-metrics", authenticate, (req, res) => {
+  res.json({
+    success: true,
+    data: funds.map(fund => ({
+      name: fund.name,
+      sharpe: fund.sharpe,
+      alpha: fund.alpha,
+      beta: fund.beta
+    }))
+  });
+});
+
+// Business analytics dashboard
+app.get("/api/v1/analytics", authenticate, (req, res) => {
+  const averageCAGR =
+    funds.reduce((sum, fund) => sum + fund.cagr, 0) / funds.length;
+
+  res.json({
+    success: true,
+    data: {
+      totalFunds: funds.length,
+      averageCAGR: Number(averageCAGR.toFixed(2)),
+      averageSharpe: Number(
+        (funds.reduce((sum, fund) => sum + fund.sharpe, 0) /
+          funds.length).toFixed(2)
+      ),
+      sectors: [...new Set(funds.map(fund => fund.category))]
+    }
+  });
+});
+
+app.listen(PORT, () => {
+  console.log(`Backend running at http://localhost:${PORT}`);
+});
+
+On Wed, 2 Dec, 2026, 8:33 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+import React from "react";
+
+function Autocomplete() {
+  const [value, setValue] = React.useState("");
+
+  const suggestions = [
+    "Revenue",
+    "Expenses",
+    "Profit",
+    "Transactions",
+    "Analytics",
+    "Predictions",
+  ];
+
+  const filteredSuggestions = suggestions.filter((item) =>
+    item.toLowerCase().includes(value.toLowerCase())
+  );
+
+  return (
+    <div style={{ width: "100%", maxWidth: "400px" }}>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Search financial data..."
+        style={{
+          width: "100%",
+          padding: "12px",
+          border: "1px solid #ccc",
+          borderRadius: "8px",
+        }}
+      />
+
+      {value && (
+        <ul>
+          {filteredSuggestions.map((item) => (
+            <li
+              key={item}
+              onClick={() => setValue(item)}
+              style={{ padding: "8px", cursor: "pointer" }}
+            >
+              {item}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default Autocomplete;
+
+On Wed, 2 Dec, 2026, 8:31 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+
+import React from "react";
+import AdminDashboard from "./AdminDashboard";
+
+function App() {
+  return (
+    <div className="App">
+      <AdminDashboard />
+    </div>
+  );
+}
+
+export default App;
+
+
+On Wed, 2 Dec, 2026, 8:30 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+
+import React, { useEffect, useState } from "react";
+
+const API = "http://localhost:5000/api";
+
+export default function AdminDashboard() {
+  const [summary, setSummary] = useState({
+    totalRevenue: 0,
+    totalExpenses: 0,
+    totalProfit: 0,
+    transactionCount: 0
+  });
+
+  const [trends, setTrends] = useState([]);
+  const [transactions, setTransactions] = useState([]);
+  const [prediction, setPrediction] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const formatMoney = (value) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0
+    }).format(Number(value) || 0);
+
+  async function loadDashboard() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const [summaryRes, trendsRes, transactionsRes] =
+        await Promise.all([
+          fetch(`${API}/analytics/summary`),
+          fetch(`${API}/analytics/trends`),
+          fetch(`${API}/transactions`)
+        ]);
+
+      if (!summaryRes.ok || !trendsRes.ok || !transactionsRes.ok) {
+        throw new Error("Unable to load dashboard data.");
+      }
+
+      const summaryData = await summaryRes.json();
+      const trendsData = await trendsRes.json();
+      const transactionsData = await transactionsRes.json();
+
+      setSummary(summaryData);
+      setTrends(trendsData);
+      setTransactions(transactionsData);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function predictRevenue() {
+    if (!trends.length) {
+      setError("No historical revenue data available.");
+      return;
+    }
+
+    try {
+      setError("");
+
+      const response = await fetch(`${API}/predictions/revenue`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          historicalRevenue: trends.map(item =>
+            Number(item.revenue)
+          )
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Revenue prediction failed.");
+      }
+
+      const result = await response.json();
+      setPrediction(result);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  const maxRevenue = Math.max(
+    1,
+    ...trends.map(item => Number(item.revenue) || 0)
+  );
+
+  return (
+    <div style={styles.app}>
+      <aside style={styles.sidebar}>
+        <h2 style={styles.logo}>FinInsight</h2>
+        <p style={styles.subLogo}>ADMIN PANEL</p>
+
+        <div style={styles.activeNav}>▦ Dashboard</div>
+        <div style={styles.nav}>₹ Transactions</div>
+        <div style={styles.nav}>▤ Financial Analytics</div>
+        <div style={styles.nav}>✧ ML Predictions</div>
+        <div style={styles.nav}>⚙ Settings</div>
+
+        <div style={styles.sidebarBottom}>
+          Financial Intelligence Platform
+        </div>
+      </aside>
+
+      <main style={styles.main}>
+        <header style={styles.header}>
+          <div>
+            <h1 style={styles.heading}>Admin Dashboard</h1>
+            <p style={styles.muted}>
+              Financial performance overview
+            </p>
+          </div>
+
+          <button style={styles.refresh} onClick={loadDashboard}>
+            ↻ Refresh Data
+          </button>
+        </header>
+
+        {error && (
+          <div style={styles.error}>
+            {error}
+            <button onClick={() => setError("")}> × </button>
+          </div>
+        )}
+
+        {loading ? (
+          <p style={styles.muted}>Loading financial data...</p>
+        ) : (
+          <>
+            <section style={styles.cards}>
+              <MetricCard
+                title="Total Revenue"
+                value={formatMoney(summary.totalRevenue)}
+                symbol="₹"
+                color="#2563eb"
+              />
+
+              <MetricCard
+                title="Total Expenses"
+                value={formatMoney(summary.totalExpenses)}
+                symbol="↗"
+                color="#dc8b24"
+              />
+
+              <MetricCard
+                title="Net Profit"
+                value={formatMoney(summary.totalProfit)}
+                symbol="◈"
+                color="#16a36a"
+              />
+
+              <MetricCard
+                title="Transactions"
+                value={summary.transactionCount ?? 0}
+                symbol="▤"
+                color="#8b5cf6"
+              />
+            </section>
+
+            <section style={styles.panel}>
+              <div style={styles.panelHeader}>
+                <div>
+                  <h2 style={styles.panelTitle}>
+                    Revenue Performance
+                  </h2>
+                  <p style={styles.muted}>
+                    Revenue across available periods
+                  </p>
+                </div>
+              </div>
+
+              {trends.length === 0 ? (
+                <p style={styles.muted}>No trend data available.</p>
+              ) : (
+                <div style={styles.chart}>
+                  {trends.map((item, index) => (
+                    <div style={styles.barColumn} key={index}>
+                      <span style={styles.barValue}>
+                        {formatMoney(item.revenue)}
+                      </span>
+
+                      <div
+                        style={{
+                          ...styles.bar,
+                          height: `${
+                            Math.max(
+                              4,
+                              (Number(item.revenue) / maxRevenue) * 170
+                            )
+                          }px`
+                        }}
+                      />
+
+                      <span style={styles.barLabel}>
+                        {item.period}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section style={styles.bottomGrid}>
+              <div style={styles.panel}>
+                <h2 style={styles.panelTitle}>
+                  Machine Learning Insights
+                </h2>
+
+                <p style={styles.muted}>
+                  Analyze historical revenue to request a prediction.
+                </p>
+
+                <button
+                  style={styles.predictButton}
+                  onClick={predictRevenue}
+                  disabled={!trends.length}
+                >
+                  Generate Revenue Prediction
+                </button>
+
+                {prediction && (
+                  <div style={styles.prediction}>
+                    <p style={styles.muted}>
+                      Predicted Revenue
+                    </p>
+
+                    <h2>
+                      {formatMoney(prediction.predictedRevenue)}
+                    </h2>
+
+                    <p style={styles.muted}>
+                      Model: {prediction.model || "Not specified"}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div style={styles.panel}>
+                <h2 style={styles.panelTitle}>
+                  Financial Overview
+                </h2>
+
+                <div style={styles.overviewRow}>
+                  <span>Total Revenue</span>
+                  <strong>{formatMoney(summary.totalRevenue)}</strong>
+                </div>
+
+                <div style={styles.overviewRow}>
+                  <span>Total Expenses</span>
+                  <strong>{formatMoney(summary.totalExpenses)}</strong>
+                </div>
+
+                <div style={styles.overviewRow}>
+                  <span>Net Profit</span>
+                  <strong style={{ color: "#16a36a" }}>
+                    {formatMoney(summary.totalProfit)}
+                  </strong>
+                </div>
+              </div>
+            </section>
+
+            <section style={styles.panel}>
+              <h2 style={styles.panelTitle}>
+                Recent Transactions
+              </h2>
+
+              <div style={{ overflowX: "auto" }}>
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Category</th>
+                      <th>Type</th>
+                      <th>Date</th>
+                      <th>Amount</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {transactions.slice(0, 10).map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.id}</td>
+                        <td>{item.category}</td>
+                        <td>{item.type}</td>
+                        <td>{item.date}</td>
+                        <td>{formatMoney(item.amount)}</td>
+                      </tr>
+                    ))}
+
+                    {transactions.length === 0 && (
+                      <tr>
+                        <td colSpan="5">
+                          No transactions available.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function MetricCard({ title, value, symbol, color }) {
+  return (
+    <div style={styles.metric}>
+      <div style={{ ...styles.metricIcon, color }}>
+        {symbol}
+      </div>
+
+      <p style={styles.muted}>{title}</p>
+      <h2 style={styles.metricValue}>{value}</h2>
+    </div>
+  );
+}
+
+const styles = {
+  app: {
+    display: "flex",
+    minHeight: "100vh",
+    background: "#f4f6fb",
+    color: "#172033",
+    fontFamily: "Arial, sans-serif"
+  },
+
+  sidebar: {
+    width: "230px",
+    background: "#111827",
+    color: "white",
+    padding: "25px 16px",
+    display: "flex",
+    flexDirection: "column",
+    flexShrink: 0
+  },
+
+  logo: {
+    margin: 0,
+    fontSize: "25px",
+    color: "#60a5fa"
+  },
+
+  subLogo: {
+    color: "#9ca3af",
+    fontSize: "11px",
+    letterSpacing: "2px",
+    marginBottom: "35px"
+  },
+
+  activeNav: {
+    background: "#263d65",
+    padding: "13px",
+    borderRadius: "8px",
+    marginBottom: "12px"
+  },
+
+  nav: {
+    padding: "13px",
+    color: "#cbd5e1",
+    marginBottom: "8px"
+  },
+
+  sidebarBottom: {
+    marginTop: "auto",
+    fontSize: "12px",
+    color: "#9ca3af"
+  },
+
+  main: {
+    flex: 1,
+    padding: "30px",
+    minWidth: 0
+  },
+
+  header: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: "15px",
+    marginBottom: "30px"
+  },
+
+  heading: {
+    fontSize: "27px",
+    margin: 0
+  },
+
+  muted: {
+    color: "#8993a5",
+    fontSize: "13px"
+  },
+
+  refresh: {
+    background: "#2563eb",
+    color: "white",
+    border: 0,
+    padding: "12px 18px",
+    borderRadius: "7px",
+    cursor: "pointer"
+  },
+
+  cards: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+    gap: "18px",
+    marginBottom: "22px"
+  },
+
+  metric: {
+    background: "white",
+    borderRadius: "12px",
+    padding: "22px",
+    boxShadow: "0 2px 10px #00000008"
+  },
+
+  metricIcon: {
+    fontSize: "25px",
+    fontWeight: "bold"
+  },
+
+  metricValue: {
+    fontSize: "23px",
+    margin: "10px 0"
+  },
+
+  panel: {
+    background: "white",
+    padding: "23px",
+    borderRadius: "12px",
+    marginBottom: "22px",
+    boxShadow: "0 2px 10px #00000008",
+    minWidth: 0
+  },
+
+  panelHeader: {
+    marginBottom: "20px"
+  },
+
+  panelTitle: {
+    fontSize: "18px",
+    marginTop: 0
+  },
+
+  chart: {
+    display: "flex",
+    alignItems: "end",
+    gap: "18px",
+    minHeight: "240px",
+    overflowX: "auto",
+    padding: "15px 5px"
+  },
+
+  barColumn: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "end",
+    gap: "8px",
+    minWidth: "65px",
+    flex: 1
+  },
+
+  bar: {
+    background: "linear-gradient(180deg, #60a5fa, #2563eb)",
+    width: "38px",
+    borderRadius: "6px 6px 0 0",
+    minHeight: "4px"
+  },
+
+  barValue: {
+    fontSize: "10px",
+    color: "#64748b"
+  },
+
+  barLabel: {
+    fontSize: "11px",
+    color: "#64748b"
+  },
+
+  bottomGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))",
+    gap: "20px"
+  },
+
+  predictButton: {
+    background: "#2563eb",
+    color: "white",
+    border: 0,
+    borderRadius: "7px",
+    padding: "12px 15px",
+    cursor: "pointer",
+    marginTop: "15px"
+  },
+
+  prediction: {
+    marginTop: "20px",
+    padding: "15px",
+    background: "#eff6ff",
+    borderRadius: "8px"
+  },
+
+  overviewRow: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: "12px",
+    padding: "13px 0",
+    borderBottom: "1px solid #edf0f5",
+    fontSize: "13px"
+  },
+
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+    textAlign: "left",
+    fontSize: "13px"
+  },
+
+  error: {
+    background: "#fee2e2",
+    color: "#991b1b",
+    padding: "12px",
+    borderRadius: "8px",
+    marginBottom: "20px"
+  }
+};
+
+
+On Wed, 2 Dec, 2026, 8:29 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+
+openapi: 3.0.3
+
+info:
+  title: Financial Intelligence Analytics Platform API
+  description: >
+    REST API for financial data management,
+    financial analytics, machine learning predictions,
+    and dashboard operations.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:5000/api
+    description: Local Development Server
+
+tags:
+  - name: Health
+  - name: Transactions
+  - name: Analytics
+  - name: Predictions
+
+paths:
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Check API status
+      responses:
+        '200':
+          description: API is running successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+
+  /transactions:
+    get:
+      tags:
+        - Transactions
+      summary: Retrieve financial transactions
+      responses:
+        '200':
+          description: Transactions retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+
+    post:
+      tags:
+        - Transactions
+      summary: Add a financial transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionInput'
+      responses:
+        '201':
+          description: Transaction created successfully
+        '400':
+          description: Invalid transaction data
+
+  /transactions/{id}:
+    get:
+      tags:
+        - Transactions
+      summary: Retrieve a transaction by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Transaction details
+        '404':
+          description: Transaction not found
+
+    delete:
+      tags:
+        - Transactions
+      summary: Delete a transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Transaction deleted successfully
+        '404':
+          description: Transaction not found
+
+  /analytics/summary:
+    get:
+      tags:
+        - Analytics
+      summary: Get financial summary
+      responses:
+        '200':
+          description: Financial summary generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalRevenue:
+                    type: number
+                  totalExpenses:
+                    type: number
+                  totalProfit:
+                    type: number
+                  transactionCount:
+                    type: integer
+
+  /analytics/trends:
+    get:
+      tags:
+        - Analytics
+      summary: Get financial trends
+      responses:
+        '200':
+          description: Financial trends retrieved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    period:
+                      type: string
+                    revenue:
+                      type: number
+                    expenses:
+                      type: number
+                    profit:
+                      type: number
+
+  /predictions/revenue:
+    post:
+      tags:
+        - Predictions
+      summary: Predict future revenue using ML
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                historicalRevenue:
+                  type: array
+                  items:
+                    type: number
+              required:
+                - historicalRevenue
+      responses:
+        '200':
+          description: Revenue prediction generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  predictedRevenue:
+                    type: number
+                  model:
+                    type: string
+                    example: Random Forest Regression
+
+components:
+  schemas:
+
+    TransactionInput:
+      type: object
+      required:
+        - amount
+        - type
+        - category
+        - date
+      properties:
+        amount:
+          type: number
+          example: 5000
+        type:
+          type: string
+          enum:
+            - income
+            - expense
+        category:
+          type: string
+          example: Sales
+        date:
+          type: string
+          format: date
+          example: '2026-12-01'
+        description:
+          type: string
+          example: Monthly business revenue
+
+    Transaction:
+      allOf:
+        - $ref: '#/components/schemas/TransactionInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+              example: 1
+
+
+On Wed, 2 Dec, 2026, 8:27 am Mannuru Praneetha, <mems230005025@iiti.ac.in> wrote:
+
+# =================================
+# FINANCIAL INTELLIGENCE PLATFORM
+# Environment Configuration
+# =================================
+
+# Application Configuration
+PORT=5000
+NODE_ENV=development
+
+# PostgreSQL Database - Neon
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/DATABASE?sslmode=require
+
+# Frontend Configuration
+CLIENT_URL=http://localhost:3000
+
+# Authentication Configuration
+JWT_SECRET=replace_with_a_secure_random_secret
+JWT_EXPIRES_IN=1d
+
+# Machine Learning Service
+ML_SERVICE_URL=http://localhost:8000
+
 
