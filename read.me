@@ -1,1 +1,93 @@
+# LLM Semantic Search Project
 
+## Introduction
+
+The project focuses on developing an intelligent
+Retrieval-Augmented Generation system using Large
+Language Models and semantic vector search.
+
+Unlike traditional keyword-based search systems,
+this application understands the semantic meaning
+of user queries and retrieves relevant information
+from uploaded documents.
+
+## Problem Statement
+
+Traditional search systems primarily depend on
+keyword matching and may fail to retrieve relevant
+information when users express queries differently
+from the wording in the original documents.
+
+The proposed system uses semantic embeddings
+and vector similarity to improve information retrieval.
+
+## Proposed Solution
+
+The system integrates:
+
+1. Document ingestion
+2. Text preprocessing
+3. Text chunking
+4. Embedding generation
+5. Vector storage
+6. Semantic retrieval
+7. LLM-based response generation
+
+## Technologies
+
+| Component | Technology |
+|---|---|
+| Programming | Python |
+| Interface | Streamlit |
+| Embeddings | Sentence Transformers |
+| Vector Search | FAISS |
+| LLM | Ollama |
+| NLP | Transformer Models |
+| Document Processing | PyPDF, python-docx |
+
+## Main Modules
+
+### Document Ingestion
+
+Extracts text from supported document formats.
+
+### Embedding Generation
+
+Transforms text into numerical vector representations.
+
+### Vector Store
+
+Stores embeddings and enables similarity-based retrieval.
+
+### RAG Pipeline
+
+Combines retrieved context with the user's question
+and sends it to the language model.
+
+### Application
+
+Provides an interactive interface for document
+uploading and question answering.
+
+## Advantages
+
+- Context-aware information retrieval
+- Reduced dependence on exact keyword matching
+- Document-based question answering
+- Modular and reusable architecture
+- Persistent vector storage
+
+## Limitations
+
+- Answer quality depends on document quality.
+- Scanned PDFs require OCR.
+- Large documents require careful chunking.
+- LLM responses may still contain errors.
+- Local LLM inference requires sufficient hardware.
+
+## Conclusion
+
+The project demonstrates the integration of
+Large Language Models, semantic embeddings,
+vector databases, and retrieval-based generation
+to build an intelligent information retrieval system.
